@@ -1,0 +1,71 @@
+from fastapi.testclient import TestClient
+
+from app import api
+from app.main import app
+from app.scheduler import Scheduler
+
+client = TestClient(app)
+
+
+def test_health_endpoint_reports_api_status() -> None:
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok",
+        "service": "mini-ai-computing-platform",
+    }
+
+
+def test_homepage_serves_frontend_shell() -> None:
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert "Mini AI Computing Platform" in response.text
+
+
+def test_frontend_assets_are_served() -> None:
+    response = client.get("/static/app.js")
+
+    assert response.status_code == 200
+    assert "/api/tasks" in response.text
+
+
+def test_task_api_lifecycle_and_error_statuses(monkeypatch) -> None:
+    monkeypatch.setattr(api, "scheduler", Scheduler())
+
+    created = client.post("/api/tasks", json={"name": "  demo job  ", "gpu_count": 4})
+    assert created.status_code == 201
+    task = created.json()
+    assert task["name"] == "demo job"
+    assert task["status"] == "RUNNING"
+    assert task["node_name"] == "node-a"
+    assert task["gpu_ids"] == [0, 1, 2, 3]
+    assert task["created_at"].endswith("Z")
+
+    invalid = client.post("/api/tasks", json={"name": "   ", "gpu_count": 1})
+    assert invalid.status_code == 422
+    too_many_gpus = client.post("/api/tasks", json={"name": "invalid", "gpu_count": 5})
+    assert too_many_gpus.status_code == 422
+
+    second = client.post("/api/tasks", json={"name": "node b job", "gpu_count": 2})
+    waiting = client.post("/api/tasks", json={"name": "waiting", "gpu_count": 1})
+    assert second.json()["node_name"] == "node-b"
+    assert waiting.json()["status"] == "QUEUED"
+    assert client.post(f"/api/tasks/{waiting.json()['id']}/complete").status_code == 409
+
+    cluster = client.get("/api/cluster").json()
+    assert cluster["nodes"][0]["used_gpus"] == 4
+    assert cluster["nodes"][0]["gpus"][0]["task_id"] == task["id"]
+
+    completed = client.post(f"/api/tasks/{task['id']}/complete")
+    assert completed.status_code == 200
+    assert completed.json()["status"] == "COMPLETED"
+    assert client.get("/api/tasks").json()[2]["status"] == "RUNNING"
+    assert client.post(f"/api/tasks/{task['id']}/complete").status_code == 200
+    assert client.post(f"/api/tasks/{task['id']}/cancel").status_code == 409
+    assert client.post("/api/tasks/missing/complete").status_code == 404
+    canceled = client.post(f"/api/tasks/{waiting.json()['id']}/cancel")
+    assert canceled.status_code == 200
+    assert canceled.json()["status"] == "CANCELED"
+    assert client.post(f"/api/tasks/{waiting.json()['id']}/cancel").status_code == 200

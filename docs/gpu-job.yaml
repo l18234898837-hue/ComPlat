@@ -1,0 +1,22 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mini-gpu-demo
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: mini-gpu-demo
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: gpu-worker
+          image: pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+          command:
+            - python
+            - -c
+            - "import torch; print('CUDA available:', torch.cuda.is_available()); print('GPU count:', torch.cuda.device_count())"
+          resources:
+            limits:
+              nvidia.com/gpu: 1

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f3f5fa" />
+    <title>Mini AI Computing Platform</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Mini AI Computing Platform 首页">
+          <span class="brand-mark" aria-hidden="true">M</span>
+          <span class="brand-name">Mini AI Computing Platform</span>
+        </a>
+        <span id="api-status" class="status-pill" role="status" aria-live="polite">正在连接服务</span>
+      </header>
+
+      <section class="hero" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">GPU WORKLOAD CONTROL</p>
+          <h1 id="page-title">迷你智算平台</h1>
+          <p class="hero-copy">提交计算任务，查看 GPU 集群资源与任务运行状态。</p>
+        </div>
+        <div class="cluster-total"><span class="cluster-total-icon" aria-hidden="true">▦</span><span><strong>6</strong><small>模拟 GPU 总量</small></span></div>
+      </section>
+
+      <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+      <section class="content-grid" aria-label="任务和集群管理">
+        <div class="main-column">
+          <section class="panel" aria-labelledby="cluster-title">
+            <div class="section-heading">
+              <div><p class="eyebrow">RESOURCE OVERVIEW</p><h2 id="cluster-title">集群资源</h2></div>
+              <span id="cluster-summary" class="muted-label">读取中…</span>
+            </div>
+            <div id="nodes" class="node-grid" aria-live="polite">
+              <div class="loading-card">正在读取节点资源…</div>
+            </div>
+          </section>
+
+          <section class="panel task-panel" aria-labelledby="tasks-title">
+            <div class="section-heading">
+              <div><p class="eyebrow">WORKLOADS</p><h2 id="tasks-title">任务列表</h2></div>
+              <span id="task-count" class="count-badge">0 个任务</span>
+            </div>
+            <div id="tasks" class="task-list" aria-live="polite">
+              <div class="empty-state">正在读取任务…</div>
+            </div>
+          </section>
+        </div>
+
+        <aside class="panel submit-panel" aria-labelledby="submit-title">
+          <div class="section-heading">
+            <div><p class="eyebrow">NEW WORKLOAD</p><h2 id="submit-title">提交任务</h2></div>
+            <span class="form-icon" aria-hidden="true">＋</span>
+          </div>
+          <p class="form-intro">选择任务名称和 GPU 数量，资源不足时任务会按 FIFO 排队。</p>
+          <form id="task-form">
+            <label for="task-name">任务名称</label>
+            <input id="task-name" name="name" type="text" maxlength="80" placeholder="例如：视频生成推理" required />
+
+            <label for="gpu-count">所需 GPU</label>
+            <div class="select-wrap">
+              <select id="gpu-count" name="gpu_count" required>
+                <option value="1">1 张 GPU</option>
+                <option value="2">2 张 GPU</option>
+                <option value="3">3 张 GPU</option>
+                <option value="4">4 张 GPU</option>
+              </select>
+              <span aria-hidden="true">⌄</span>
+            </div>
+            <p class="field-hint">单个任务必须完整放入同一节点，最多申请 4 张。</p>
+            <button id="submit-button" class="primary-button" type="submit"><span>提交计算任务</span><span aria-hidden="true">→</span></button>
+          </form>
+          <div class="queue-note"><span class="queue-dot" aria-hidden="true"></span><span>任务状态约每 5 秒自动更新</span></div>
+        </aside>
+      </section>
+
+      <footer class="footer"><span>Mini AI Computing Platform</span><span>本地模拟集群 · MVP</span></footer>
+    </main>
+  </body>
+</html>

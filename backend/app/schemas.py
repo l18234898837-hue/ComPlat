@@ -1,0 +1,57 @@
+from enum import Enum
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+
+
+class TaskStatus(str, Enum):
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    CANCELED = "CANCELED"
+
+
+class HealthResponse(BaseModel):
+    status: str
+    service: str
+
+
+class CreateTaskRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1)
+    gpu_count: StrictInt = Field(ge=1, le=4)
+
+    @field_validator("name")
+    @classmethod
+    def name_must_not_be_blank(cls, value: str) -> str:
+        if not value:
+            raise ValueError("任务名称不能为空")
+        return value
+
+
+class TaskResponse(BaseModel):
+    id: str
+    name: str
+    gpu_count: int
+    status: TaskStatus
+    node_name: Optional[str]
+    gpu_ids: list[int]
+    created_at: str
+
+
+class GPUResponse(BaseModel):
+    id: int
+    task_id: Optional[str]
+
+
+class NodeResponse(BaseModel):
+    name: str
+    total_gpus: int
+    used_gpus: int
+    available_gpus: int
+    gpus: list[GPUResponse]
+
+
+class ClusterResponse(BaseModel):
+    nodes: list[NodeResponse]
