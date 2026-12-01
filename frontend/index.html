@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3f5fa" />
     <title>迷你智算平台</title>
-    <link rel="stylesheet" href="/static/styles.css?v=20261201-clean-chinese-ui" />
-    <script src="/static/app.js?v=20261201-clean-chinese-ui" defer></script>
+    <link rel="stylesheet" href="/static/styles.css?v=20261201-demo-accordion" />
+    <script src="/static/app.js?v=20261201-demo-accordion" defer></script>
   </head>
   <body>
     <main class="page-shell">
@@ -77,28 +77,60 @@
           </div>
           <div class="demo-steps">
             <article class="demo-step" data-demo-card="0">
-              <span class="step-number">01–04</span><div class="step-copy"><strong>调度与排队恢复</strong><small>自动创建三个任务；在右侧完成 4-GPU 任务继续验证</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="prepare-flow" data-demo-card="0" data-label="自动创建 3 个任务">自动创建 3 个任务</button>
+              <div class="demo-step-row">
+                <button class="step-toggle" type="button" aria-expanded="false" aria-controls="demo-detail-0"><span class="step-number">01–04</span><span class="step-copy"><strong>调度与排队恢复</strong><small>自动创建三个任务，随后完成 4-GPU 任务</small></span><span class="step-state">就绪</span><span class="toggle-mark" aria-hidden="true">⌄</span></button>
+                <button class="step-button" type="button" data-demo-action="prepare-flow" data-demo-card="0" data-label="自动创建 3 个任务">自动创建 3 个任务</button>
+              </div>
+              <div class="demo-detail" id="demo-detail-0" hidden><p>自动提交 4-GPU、2-GPU、1-GPU 任务，预期分别运行在 node-a、node-b 和进入 FIFO 队列。创建后请在右侧完成 4-GPU 任务，验证排队任务自动获得资源。</p><div class="demo-result" aria-live="polite">尚未运行</div></div>
             </article>
             <article class="demo-step" data-demo-card="1">
-              <span class="step-number">05</span><div class="step-copy"><strong>重复操作幂等校验</strong><small>自动创建完成/取消测试任务各一个，重复操作并检查资源占用</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="idempotency" data-demo-card="1" data-label="运行幂等校验">运行幂等校验</button>
+              <div class="demo-step-row">
+                <button class="step-toggle" type="button" aria-expanded="false" aria-controls="demo-detail-1"><span class="step-number">05</span><span class="step-copy"><strong>重复操作幂等校验</strong><small>重复完成与取消，检查 GPU 是否重复释放</small></span><span class="step-state">就绪</span><span class="toggle-mark" aria-hidden="true">⌄</span></button>
+                <button class="step-button" type="button" data-demo-action="idempotency" data-demo-card="1" data-label="运行幂等校验">运行幂等校验</button>
+              </div>
+              <div class="demo-detail" id="demo-detail-1" hidden><p>自动创建两个 1-GPU 任务，分别重复完成和取消；比较重复操作前后的集群 GPU 占用。</p><div class="demo-result" aria-live="polite">尚未运行</div></div>
             </article>
             <article class="demo-step" data-demo-card="2">
-              <span class="step-number">06</span><div class="step-copy"><strong>异常输入校验</strong><small>检查非法 GPU 申请和不存在任务的操作响应</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="errors" data-demo-card="2" data-label="运行异常校验">运行异常校验</button>
+              <div class="demo-step-row">
+                <button class="step-toggle" type="button" aria-expanded="false" aria-controls="demo-detail-2"><span class="step-number">06</span><span class="step-copy"><strong>异常输入校验</strong><small>检查非法 GPU 申请和不存在任务的操作</small></span><span class="step-state">就绪</span><span class="toggle-mark" aria-hidden="true">⌄</span></button>
+                <button class="step-button" type="button" data-demo-action="errors" data-demo-card="2" data-label="运行异常校验">运行异常校验</button>
+              </div>
+              <div class="demo-detail" id="demo-detail-2" hidden><p>请求 GPU 数量为 0 的任务，并操作一个不存在的任务；预期返回合理的客户端错误响应。</p><div class="demo-result" aria-live="polite">尚未运行</div></div>
             </article>
             <article class="demo-step" data-demo-card="3">
-              <span class="step-number">07</span><div class="step-copy"><strong>取消队首后恢复调度</strong><small>取消排队中的 4-GPU 队首，检查后续 1-GPU 是否启动</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="cancel-queue" data-demo-card="3" data-label="运行取消调度演示">运行场景</button>
+              <div class="demo-step-row">
+                <button class="step-toggle" type="button" aria-expanded="false" aria-controls="demo-detail-3"><span class="step-number">07</span><span class="step-copy"><strong>取消队首后恢复调度</strong><small>取消排队中的 4-GPU 队首，观察 1-GPU 启动</small></span><span class="step-state">就绪</span><span class="toggle-mark" aria-hidden="true">⌄</span></button>
+                <button class="step-button" type="button" data-demo-action="cancel-queue" data-demo-card="3" data-label="运行取消调度演示">运行场景</button>
+              </div>
+              <div class="demo-detail" id="demo-detail-3" hidden><p>占满 node-a，保持 node-b 空闲；排入 4-GPU 队首和 1-GPU 后续任务，再取消队首。预期后续任务获得 node-b 的 GPU。</p><div class="demo-result" aria-live="polite">尚未运行</div></div>
             </article>
             <article class="demo-step" data-demo-card="4">
-              <span class="step-number">08</span><div class="step-copy"><strong>FIFO 队首阻塞</strong><small>释放 2 张 GPU，检查队首 4-GPU 阻塞后续 1-GPU</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="fifo-block" data-demo-card="4" data-label="运行 FIFO 演示">运行场景</button>
+              <div class="demo-step-row">
+                <button class="step-toggle" type="button" aria-expanded="false" aria-controls="demo-detail-4"><span class="step-number">08</span><span class="step-copy"><strong>FIFO 队首阻塞</strong><small>释放 2 张 GPU，检查小任务仍被队首阻塞</small></span><span class="step-state">就绪</span><span class="toggle-mark" aria-hidden="true">⌄</span></button>
+                <button class="step-button" type="button" data-demo-action="fifo-block" data-demo-card="4" data-label="运行 FIFO 演示">运行场景</button>
+              </div>
+              <div class="demo-detail" id="demo-detail-4" hidden><p>占满集群后排入 4-GPU 队首和 1-GPU 后续任务，再释放 node-b 的 2 张 GPU。严格 FIFO 下二者预期仍排队。</p><div class="demo-result" aria-live="polite">尚未运行</div></div>
             </article>
             <article class="demo-step" data-demo-card="5">
-              <span class="step-number">09</span><div class="step-copy"><strong>超时释放并恢复调度</strong><small>创建 3 秒任务，等待超时释放资源并检查排队恢复</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="timeout" data-demo-card="5" data-label="运行超时演示">运行场景</button>
+              <div class="demo-step-row">
+                <button class="step-toggle" type="button" aria-expanded="false" aria-controls="demo-detail-5"><span class="step-number">09</span><span class="step-copy"><strong>超时释放并恢复调度</strong><small>等待 3 秒任务超时，检查排队任务启动</small></span><span class="step-state">就绪</span><span class="toggle-mark" aria-hidden="true">⌄</span></button>
+                <button class="step-button" type="button" data-demo-action="timeout" data-demo-card="5" data-label="运行超时演示">运行场景</button>
+              </div>
+              <div class="demo-detail" id="demo-detail-5" hidden><p>创建一个 3 秒运行时长任务、一个占用 node-b 的任务和一个排队任务。预期短任务超时完成并触发排队调度。</p><div class="demo-result" aria-live="polite">尚未运行</div></div>
             </article>
             <article class="demo-step" data-demo-card="6">
-              <span class="step-number">10</span><div class="step-copy"><strong>并发提交资源校验</strong><small>同时提交 8 个任务，检查 6 张 GPU 无重复分配且余量排队</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="concurrent" data-demo-card="6" data-label="运行并发演示">运行场景</button>
+              <div class="demo-step-row">
+                <button class="step-toggle" type="button" aria-expanded="false" aria-controls="demo-detail-6"><span class="step-number">10</span><span class="step-copy"><strong>并发提交资源校验</strong><small>同时提交 8 个任务，检查资源分配与排队</small></span><span class="step-state">就绪</span><span class="toggle-mark" aria-hidden="true">⌄</span></button>
+                <button class="step-button" type="button" data-demo-action="concurrent" data-demo-card="6" data-label="运行并发演示">运行场景</button>
+              </div>
+              <div class="demo-detail" id="demo-detail-6" hidden><p>并行提交 8 个各需 1 张 GPU 的任务。预期 6 个运行、2 个排队，且任何 GPU 都不会重复分配。</p><div class="demo-result" aria-live="polite">尚未运行</div></div>
             </article>
             <article class="demo-step" data-demo-card="7">
-              <span class="step-number">11</span><div class="step-copy"><strong>资源与状态边界</strong><small>验证超单节点 GPU 申请和互斥终态操作的错误响应</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="error-boundaries" data-demo-card="7" data-label="运行边界校验">运行校验</button>
+              <div class="demo-step-row">
+                <button class="step-toggle" type="button" aria-expanded="false" aria-controls="demo-detail-7"><span class="step-number">11</span><span class="step-copy"><strong>资源与状态边界</strong><small>验证超单节点容量申请和互斥终态操作</small></span><span class="step-state">就绪</span><span class="toggle-mark" aria-hidden="true">⌄</span></button>
+                <button class="step-button" type="button" data-demo-action="error-boundaries" data-demo-card="7" data-label="运行边界校验">运行校验</button>
+              </div>
+              <div class="demo-detail" id="demo-detail-7" hidden><p>验证申请 5 张 GPU 被拒绝，并确认已完成任务不能取消、已取消任务不能完成。</p><div class="demo-result" aria-live="polite">尚未运行</div></div>
             </article>
           </div>
         </section>

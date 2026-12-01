@@ -61,7 +61,7 @@ function setDemoCard(index, state, label, detail) {
   const card = document.querySelector(`[data-demo-card="${index}"]`);
   card.dataset.state = state;
   card.querySelector(".step-state").textContent = label;
-  if (detail) card.querySelector(".step-copy small").textContent = detail;
+  if (detail) card.querySelector(".demo-result").textContent = detail;
 }
 
 function clusterOccupancySignature(cluster) {
@@ -576,6 +576,15 @@ resetResourcesButton.addEventListener("click", async () => {
     tasksElement.inert = false;
     demoActionButtons.forEach((button) => { button.disabled = demoBusy; });
   }
+});
+
+document.querySelector(".demo-steps").addEventListener("click", (event) => {
+  const toggle = event.target.closest(".step-toggle");
+  if (!toggle) return;
+  const details = document.getElementById(toggle.getAttribute("aria-controls"));
+  const isExpanded = toggle.getAttribute("aria-expanded") === "true";
+  toggle.setAttribute("aria-expanded", String(!isExpanded));
+  details.hidden = isExpanded;
 });
 
 demoActionButtons.forEach((button) => {

@@ -23,7 +23,7 @@ def test_homepage_serves_frontend_shell() -> None:
     response = client.get("/")
 
     assert response.status_code == 200
-    assert "Mini AI Computing Platform" in response.text
+    assert "<title>迷你智算平台</title>" in response.text
 
 
 def test_frontend_assets_are_served() -> None:
