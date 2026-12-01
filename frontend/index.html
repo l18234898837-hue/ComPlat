@@ -4,27 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3f5fa" />
-    <title>Mini AI Computing Platform</title>
-    <link rel="stylesheet" href="/static/styles.css?v=20261201-fixed-task-list" />
-    <script src="/static/app.js?v=20261201-reset-resources" defer></script>
+    <title>迷你智算平台</title>
+    <link rel="stylesheet" href="/static/styles.css?v=20261201-clean-chinese-ui" />
+    <script src="/static/app.js?v=20261201-clean-chinese-ui" defer></script>
   </head>
   <body>
     <main class="page-shell">
-      <header class="topbar">
-        <a class="brand" href="/" aria-label="Mini AI Computing Platform 首页">
-          <span class="brand-mark" aria-hidden="true">M</span>
-          <span class="brand-name">Mini AI Computing Platform</span>
-        </a>
-        <span id="api-status" class="status-pill" role="status" aria-live="polite">正在连接服务</span>
-      </header>
-
       <section class="hero" aria-labelledby="page-title">
         <div>
-          <p class="eyebrow">GPU WORKLOAD CONTROL</p>
           <h1 id="page-title">迷你智算平台</h1>
-          <p class="hero-copy">提交计算任务，查看 GPU 集群资源与任务运行状态。</p>
         </div>
-        <div class="cluster-total"><span class="cluster-total-icon" aria-hidden="true">▦</span><span><strong>6</strong><small>模拟 GPU 总量</small></span></div>
       </section>
 
       <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
@@ -32,7 +21,7 @@
       <section class="cluster-submit-grid" aria-label="集群资源和任务提交">
         <section class="panel cluster-panel" aria-labelledby="cluster-title">
           <div class="section-heading">
-            <div><p class="eyebrow">RESOURCE OVERVIEW</p><h2 id="cluster-title">集群资源</h2></div>
+            <div><h2 id="cluster-title">集群资源</h2></div>
             <div class="cluster-heading-actions">
               <span id="cluster-summary" class="muted-label">读取中…</span>
               <button id="reset-resources-button" class="secondary-button reset-resources-button" type="button">重置资源</button>
@@ -45,7 +34,7 @@
 
         <aside class="panel submit-panel" aria-labelledby="submit-title">
           <div class="section-heading">
-            <div><p class="eyebrow">NEW WORKLOAD</p><h2 id="submit-title">提交任务</h2></div>
+            <div><h2 id="submit-title">提交任务</h2></div>
             <span class="form-icon" aria-hidden="true">＋</span>
           </div>
           <p class="form-intro">资源不足时任务按 FIFO 排队。运行任务按后端配置的最长时长自动完成并释放 GPU，也可手动提前完成。</p>
@@ -84,9 +73,8 @@
       <section class="workbench-grid" aria-label="验收演示和任务管理">
         <section class="panel demo-panel" aria-labelledby="demo-title">
           <div class="section-heading demo-heading">
-            <div><p class="eyebrow">ACCEPTANCE WALKTHROUGH</p><h2 id="demo-title">验收场景演示</h2></div>
+            <div><h2 id="demo-title">验收场景演示</h2></div>
           </div>
-          <p class="demo-description">场景一自动创建 4-GPU、2-GPU、1-GPU 三个任务；随后可在右侧完成 4-GPU 任务观察排队恢复。幂等与异常处理可单独校验。</p>
           <div class="demo-steps">
             <article class="demo-step" data-demo-card="0">
               <span class="step-number">01–04</span><div class="step-copy"><strong>调度与排队恢复</strong><small>自动创建三个任务；在右侧完成 4-GPU 任务继续验证</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="prepare-flow" data-demo-card="0" data-label="自动创建 3 个任务">自动创建 3 个任务</button>
@@ -113,13 +101,12 @@
               <span class="step-number">11</span><div class="step-copy"><strong>资源与状态边界</strong><small>验证超单节点 GPU 申请和互斥终态操作的错误响应</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="error-boundaries" data-demo-card="7" data-label="运行边界校验">运行校验</button>
             </article>
           </div>
-          <p class="demo-footnote">多项资源调度演示要求集群空闲，以保证结果可复现；幂等和边界校验需要相应空闲 GPU。已有历史任务不会被删除；所有新建任务与状态明细显示在右侧列表。超时场景约等待 3–5 秒。</p>
         </section>
 
         <div class="task-column">
           <section class="panel task-panel" aria-labelledby="tasks-title">
             <div class="section-heading">
-              <div><p class="eyebrow">WORKLOADS</p><h2 id="tasks-title">任务列表</h2></div>
+              <div><h2 id="tasks-title">任务列表</h2></div>
               <span id="task-count" class="count-badge">0 个任务</span>
             </div>
             <div id="tasks" class="task-list" aria-live="polite">
@@ -129,7 +116,6 @@
         </div>
       </section>
 
-      <footer class="footer"><span>Mini AI Computing Platform</span><span>本地模拟集群 · MVP</span></footer>
     </main>
   </body>
 </html>

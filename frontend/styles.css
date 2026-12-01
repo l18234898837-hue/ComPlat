@@ -38,7 +38,7 @@ button { cursor: pointer; }
 .status-pill[data-state="error"] { border-color: #f0c7c4; background: #fff4f3; color: #b42318; }
 .status-pill[data-state="error"]::before { background: #d92d20; }
 
-.hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 55px 0 31px; }
+.hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 38px 0 31px; }
 .eyebrow { margin: 0 0 10px; color: #536bd0; font-size: 9px; font-weight: 800; letter-spacing: .15em; }
 h1, h2, p { margin-top: 0; }
 h1 { margin-bottom: 9px; font-size: clamp(30px, 4vw, 39px); letter-spacing: -.055em; }

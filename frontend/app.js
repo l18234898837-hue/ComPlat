@@ -1,4 +1,3 @@
-const statusElement = document.querySelector("#api-status");
 const noticeElement = document.querySelector("#notice");
 const nodesElement = document.querySelector("#nodes");
 const tasksElement = document.querySelector("#tasks");
@@ -446,11 +445,7 @@ async function refreshData() {
     }
     renderTasks(tasks);
     renderNodes(cluster.nodes, tasks);
-    statusElement.dataset.state = "connected";
-    statusElement.textContent = "后端服务已连接";
   } catch (error) {
-    statusElement.dataset.state = "error";
-    statusElement.textContent = "无法获取最新数据";
     nodesElement.innerHTML = '<div class="empty-state">暂时无法读取节点资源。</div>';
     tasksElement.innerHTML = '<div class="empty-state">暂时无法读取任务列表。</div>';
     showNotice(error.message || "连接后端失败，请稍后重试。", "error");
