@@ -79,8 +79,8 @@ h2 { margin-bottom: 0; font-size: 17px; letter-spacing: -.035em; }
 .legend i { width: 7px; height: 7px; border-radius: 2px; background: #91c9a9; }
 .legend .used-key { background: #8597e3; }
 
-.task-panel { padding-bottom: 8px; }
-.task-list { display: grid; }
+.task-panel { display: flex; height: 520px; min-height: 0; flex-direction: column; padding-bottom: 8px; }
+.task-list { display: grid; min-height: 0; align-content: start; overflow-y: auto; scrollbar-gutter: stable; }
 .task-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px 14px; padding: 12px 0; border-top: 1px solid #edf0f5; }
 .task-main { min-width: 0; }
 .task-name { overflow: hidden; margin: 0 0 4px; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
@@ -163,6 +163,7 @@ input:focus, select:focus { border-color: #8294e0; box-shadow: 0 0 0 3px rgba(82
   .cluster-submit-grid { grid-template-columns: 1fr; }
   .workbench-grid { grid-template-columns: 1fr; }
   .node-grid { grid-template-columns: 1fr 1fr; }
+  .task-panel { height: 440px; }
 }
 
 @media (max-width: 480px) {
