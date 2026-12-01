@@ -43,6 +43,10 @@ class TaskResponse(BaseModel):
     node_name: Optional[str]
     gpu_ids: list[int]
     created_at: str
+    started_at: Optional[str]
+    runtime_limit_seconds: int
+    remaining_seconds: Optional[int]
+    end_reason: Optional[str]
 
 
 class GPUResponse(BaseModel):

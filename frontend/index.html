@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3f5fa" />
     <title>Mini AI Computing Platform</title>
-    <link rel="stylesheet" href="/static/styles.css?v=20261201-layout3" />
-    <script src="/static/app.js?v=20261201-layout3" defer></script>
+    <link rel="stylesheet" href="/static/styles.css?v=20261201-runtime1" />
+    <script src="/static/app.js?v=20261201-runtime1" defer></script>
   </head>
   <body>
     <main class="page-shell">
@@ -45,7 +45,7 @@
             <div><p class="eyebrow">NEW WORKLOAD</p><h2 id="submit-title">提交任务</h2></div>
             <span class="form-icon" aria-hidden="true">＋</span>
           </div>
-          <p class="form-intro">选择任务名称和 GPU 数量，资源不足时任务会按 FIFO 排队。</p>
+          <p class="form-intro">资源不足时任务按 FIFO 排队。运行任务按后端配置的最长时长自动完成并释放 GPU，也可手动提前完成。</p>
           <form id="task-form">
             <label for="task-name">任务名称</label>
             <input id="task-name" name="name" type="text" maxlength="80" placeholder="例如：视频生成推理" required />

@@ -3,9 +3,13 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from math import ceil
 from threading import RLock
+from time import monotonic
+from typing import Callable, Optional
 from uuid import uuid4
 
+from .config import TASK_MAX_RUNTIME_SECONDS
 from .schemas import TaskStatus
 
 
@@ -30,8 +34,16 @@ class Task:
     node_name: str | None
     gpu_ids: list[int]
     created_at: str
+    runtime_limit_seconds: int
+    started_at: Optional[str] = None
+    runtime_deadline: Optional[float] = None
+    end_reason: Optional[str] = None
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self, now: Optional[float] = None) -> dict[str, object]:
+        remaining_seconds = None
+        if self.runtime_deadline is not None:
+            current_time = monotonic() if now is None else now
+            remaining_seconds = max(0, ceil(self.runtime_deadline - current_time))
         return {
             "id": self.id,
             "name": self.name,
@@ -40,6 +52,10 @@ class Task:
             "node_name": self.node_name,
             "gpu_ids": list(self.gpu_ids),
             "created_at": self.created_at,
+            "started_at": self.started_at,
+            "runtime_limit_seconds": self.runtime_limit_seconds,
+            "remaining_seconds": remaining_seconds,
+            "end_reason": self.end_reason,
         }
 
 
@@ -52,8 +68,20 @@ class Node:
 class Scheduler:
     """Thread-safe, in-memory FIFO scheduler for a fixed two-node cluster."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        max_runtime_seconds: int = TASK_MAX_RUNTIME_SECONDS,
+        monotonic_clock: Callable[[], float] = monotonic,
+    ) -> None:
+        if (
+            isinstance(max_runtime_seconds, bool)
+            or not isinstance(max_runtime_seconds, int)
+            or max_runtime_seconds < 1
+        ):
+            raise ValueError("max_runtime_seconds must be a positive integer")
         self._lock = RLock()
+        self.max_runtime_seconds = max_runtime_seconds
+        self._monotonic_clock = monotonic_clock
         self._nodes = [Node("node-a", [None] * 4), Node("node-b", [None] * 2)]
         self._tasks: dict[str, Task] = {}
         self._queue: deque[str] = deque()
@@ -76,18 +104,22 @@ class Scheduler:
                 node_name=None,
                 gpu_ids=[],
                 created_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                runtime_limit_seconds=self.max_runtime_seconds,
             )
             self._tasks[task.id] = task
             self._queue.append(task.id)
             self._schedule_queued_tasks()
-            return task.to_dict()
+            return task.to_dict(self._monotonic_clock())
 
     def list_tasks(self) -> list[dict[str, object]]:
         with self._lock:
-            return [task.to_dict() for task in self._tasks.values()]
+            self._expire_due_tasks_locked()
+            now = self._monotonic_clock()
+            return [task.to_dict(now) for task in self._tasks.values()]
 
     def get_cluster(self) -> dict[str, list[dict[str, object]]]:
         with self._lock:
+            self._expire_due_tasks_locked()
             nodes: list[dict[str, object]] = []
             for node in self._nodes:
                 gpus = [
@@ -115,11 +147,17 @@ class Scheduler:
             self._queue.clear()
             return cleared_tasks
 
+    def expire_due_tasks(self) -> int:
+        """Complete tasks whose runtime limit has elapsed and schedule waiters."""
+        with self._lock:
+            return self._expire_due_tasks_locked()
+
     def complete(self, task_id: str) -> dict[str, object]:
         with self._lock:
+            self._expire_due_tasks_locked()
             task = self._get_task(task_id)
             if task.status is TaskStatus.COMPLETED:
-                return task.to_dict()
+                return task.to_dict(self._monotonic_clock())
             if task.status is TaskStatus.CANCELED:
                 raise TaskConflictError("已取消的任务不能完成")
             if task.status is TaskStatus.QUEUED:
@@ -127,14 +165,17 @@ class Scheduler:
 
             self._release(task)
             task.status = TaskStatus.COMPLETED
+            task.end_reason = "MANUAL_COMPLETION"
+            task.runtime_deadline = None
             self._schedule_queued_tasks()
-            return task.to_dict()
+            return task.to_dict(self._monotonic_clock())
 
     def cancel(self, task_id: str) -> dict[str, object]:
         with self._lock:
+            self._expire_due_tasks_locked()
             task = self._get_task(task_id)
             if task.status is TaskStatus.CANCELED:
-                return task.to_dict()
+                return task.to_dict(self._monotonic_clock())
             if task.status is TaskStatus.COMPLETED:
                 raise TaskConflictError("已完成的任务不能取消")
 
@@ -143,8 +184,10 @@ class Scheduler:
             else:
                 self._release(task)
             task.status = TaskStatus.CANCELED
+            task.end_reason = "USER_CANCELLATION"
+            task.runtime_deadline = None
             self._schedule_queued_tasks()
-            return task.to_dict()
+            return task.to_dict(self._monotonic_clock())
 
     def _get_task(self, task_id: str) -> Task:
         task = self._tasks.get(task_id)
@@ -159,6 +202,24 @@ class Scheduler:
         for gpu_id in task.gpu_ids:
             if node.gpu_owners[gpu_id] == task.id:
                 node.gpu_owners[gpu_id] = None
+
+    def _expire_due_tasks_locked(self) -> int:
+        now = self._monotonic_clock()
+        expired = [
+            task
+            for task in self._tasks.values()
+            if task.status is TaskStatus.RUNNING
+            and task.runtime_deadline is not None
+            and task.runtime_deadline <= now
+        ]
+        for task in expired:
+            self._release(task)
+            task.status = TaskStatus.COMPLETED
+            task.end_reason = "TIME_LIMIT"
+            task.runtime_deadline = None
+        if expired:
+            self._schedule_queued_tasks()
+        return len(expired)
 
     def _schedule_queued_tasks(self) -> None:
         while self._queue:
@@ -184,4 +245,7 @@ class Scheduler:
             task.node_name = selected_node.name
             task.gpu_ids = free_gpu_ids
             task.status = TaskStatus.RUNNING
+            task.started_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+            task.runtime_deadline = self._monotonic_clock() + task.runtime_limit_seconds
+            task.end_reason = None
             self._queue.popleft()

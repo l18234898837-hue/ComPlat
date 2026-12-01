@@ -214,6 +214,14 @@ function formatTime(value) {
     : new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
+function formatDuration(seconds) {
+  if (seconds === null || seconds === undefined) return "排队中，获得资源后开始计时";
+  const safeSeconds = Math.max(0, Number(seconds));
+  const minutes = Math.floor(safeSeconds / 60);
+  const remainder = safeSeconds % 60;
+  return minutes > 0 ? `${minutes} 分 ${remainder} 秒` : `${remainder} 秒`;
+}
+
 function renderNodes(nodes, tasks) {
   const taskNames = new Map(tasks.map((task) => [task.id, task.name]));
   const total = nodes.reduce((sum, node) => sum + node.total_gpus, 0);
@@ -249,9 +257,17 @@ function renderTasks(tasks) {
   }
 
   tasksElement.innerHTML = tasks.map((task) => {
+    const endReasonLabel = {
+      TIME_LIMIT: "达到最长时长，已自动完成",
+      MANUAL_COMPLETION: "手动完成",
+      USER_CANCELLATION: "用户取消",
+    }[task.end_reason];
+    const runtimeInfo = task.status === "RUNNING"
+      ? `<small class="task-runtime">最长 ${formatDuration(task.runtime_limit_seconds)} · 剩余 ${formatDuration(task.remaining_seconds)}</small>`
+      : endReasonLabel ? `<small class="task-runtime">${endReasonLabel}</small>` : "";
     const placement = task.node_name
-      ? `<strong>${escapeHtml(task.node_name)}</strong><small>GPU ${task.gpu_ids.map(escapeHtml).join(", ")}</small>`
-      : '<strong>等待资源</strong><small>FIFO 队列中</small>';
+      ? `<strong>${escapeHtml(task.node_name)}</strong><small>GPU ${task.gpu_ids.map(escapeHtml).join(", ")}</small>${runtimeInfo}`
+      : `<strong>等待资源</strong><small>FIFO 队列中</small>${runtimeInfo}`;
     let actions = "";
     if (task.status === "RUNNING") {
       actions = `<button class="action-button" type="button" data-action="complete" data-task-id="${escapeHtml(task.id)}">完成</button>

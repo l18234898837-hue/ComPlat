@@ -1,3 +1,5 @@
+import time
+
 from fastapi.testclient import TestClient
 
 from app import api
@@ -75,3 +77,25 @@ def test_task_api_lifecycle_and_error_statuses(monkeypatch) -> None:
     assert reset.json() == {"status": "reset", "cleared_tasks": 3}
     assert client.get("/api/tasks").json() == []
     assert client.get("/api/cluster").json()["nodes"][0]["used_gpus"] == 0
+
+
+def test_app_lifespan_auto_completes_idle_running_task(monkeypatch) -> None:
+    short_runtime_scheduler = Scheduler(max_runtime_seconds=1)
+    monkeypatch.setattr(api, "scheduler", short_runtime_scheduler)
+
+    with TestClient(app) as lifespan_client:
+        task = lifespan_client.post(
+            "/api/tasks",
+            json={"name": "auto-expire", "gpu_count": 1},
+        ).json()
+        assert task["runtime_limit_seconds"] == 1
+        assert task["remaining_seconds"] == 1
+
+        # Do not poll the API: the application's background expiry loop must act on its own.
+        time.sleep(1.2)
+
+        with short_runtime_scheduler._lock:
+            expired = short_runtime_scheduler._tasks[task["id"]]
+            assert expired.status.value == "COMPLETED"
+            assert expired.end_reason == "TIME_LIMIT"
+        assert lifespan_client.get("/api/cluster").json()["nodes"][0]["used_gpus"] == 0

@@ -94,3 +94,34 @@ def test_invalid_or_incompatible_scheduler_operations_raise_errors() -> None:
     assert queued["status"] == TaskStatus.QUEUED.value
     with pytest.raises(TaskConflictError):
         scheduler.complete(str(queued["id"]))
+
+
+def test_runtime_limit_starts_when_scheduled_and_releases_resources() -> None:
+    class FakeClock:
+        now = 100.0
+
+        def __call__(self) -> float:
+            return self.now
+
+    clock = FakeClock()
+    scheduler = Scheduler(max_runtime_seconds=10, monotonic_clock=clock)
+    first = scheduler.submit("four-gpu", 4)
+    second = scheduler.submit("two-gpu", 2)
+    queued = scheduler.submit("wait-for-node-a", 1)
+
+    clock.now += 11
+    assert scheduler.expire_due_tasks() == 2
+
+    tasks = {task["id"]: task for task in scheduler.list_tasks()}
+    assert tasks[first["id"]]["status"] == TaskStatus.COMPLETED.value
+    assert tasks[first["id"]]["end_reason"] == "TIME_LIMIT"
+    assert tasks[second["id"]]["status"] == TaskStatus.COMPLETED.value
+    assert tasks[queued["id"]]["status"] == TaskStatus.RUNNING.value
+    assert tasks[queued["id"]]["remaining_seconds"] == 10
+    assert scheduler.get_cluster()["nodes"][0]["used_gpus"] == 1
+
+    clock.now += 10
+    expired_queued = next(task for task in scheduler.list_tasks() if task["id"] == queued["id"])
+    assert expired_queued["status"] == TaskStatus.COMPLETED.value
+    assert expired_queued["end_reason"] == "TIME_LIMIT"
+    assert scheduler.get_cluster()["nodes"][0]["used_gpus"] == 0
