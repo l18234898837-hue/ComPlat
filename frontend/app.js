@@ -173,11 +173,10 @@ async function verifyCancelQueueRecovery() {
   await requireEmptyCluster("取消队首恢复调度演示");
   const runId = Date.now().toString(36);
   const fullNode = await createTaskRequest("取消队首-" + runId + "-占满node-a", 4);
-  const secondNode = await createTaskRequest("取消队首-" + runId + "-占满node-b", 2);
   const queueHead = await createTaskRequest("取消队首-" + runId + "-队首4GPU", 4);
   const smallWaiter = await createTaskRequest("取消队首-" + runId + "-后续1GPU", 1);
-  if (fullNode.status !== "RUNNING" || secondNode.status !== "RUNNING"
-      || queueHead.status !== "QUEUED" || smallWaiter.status !== "QUEUED") {
+  if (fullNode.status !== "RUNNING" || queueHead.status !== "QUEUED"
+      || smallWaiter.status !== "QUEUED") {
     throw new Error("资源占用或初始排队状态与预期不同。任务保留在右侧列表，请检查集群后重试。");
   }
 
@@ -185,7 +184,7 @@ async function verifyCancelQueueRecovery() {
   const tasks = await requestJson("/api/tasks");
   const canceled = tasks.find((task) => task.id === queueHead.id);
   const resumed = tasks.find((task) => task.id === smallWaiter.id);
-  const passed = canceled?.status === "CANCELED" && resumed?.status === "RUNNING" && resumed.node_name === "node-a";
+  const passed = canceled?.status === "CANCELED" && resumed?.status === "RUNNING" && resumed.node_name === "node-b";
   const detail = "取消队首 4-GPU：" + (canceled?.status || "未知") + "；后续 1-GPU：" + (resumed?.status || "未知")
     + (resumed?.node_name ? " / " + resumed.node_name : "");
   setDemoCard(3, passed ? "created" : "failed", passed ? "校验通过" : "校验失败", detail);
