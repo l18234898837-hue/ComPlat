@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3f5fa" />
     <title>Mini AI Computing Platform</title>
-    <link rel="stylesheet" href="/static/styles.css" />
-    <script src="/static/app.js" defer></script>
+    <link rel="stylesheet" href="/static/styles.css?v=20261201-layout3" />
+    <script src="/static/app.js?v=20261201-layout3" defer></script>
   </head>
   <body>
     <main class="page-shell">
@@ -29,28 +29,16 @@
 
       <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 
-      <section class="content-grid" aria-label="任务和集群管理">
-        <div class="main-column">
-          <section class="panel" aria-labelledby="cluster-title">
-            <div class="section-heading">
-              <div><p class="eyebrow">RESOURCE OVERVIEW</p><h2 id="cluster-title">集群资源</h2></div>
-              <span id="cluster-summary" class="muted-label">读取中…</span>
-            </div>
-            <div id="nodes" class="node-grid" aria-live="polite">
-              <div class="loading-card">正在读取节点资源…</div>
-            </div>
-          </section>
-
-          <section class="panel task-panel" aria-labelledby="tasks-title">
-            <div class="section-heading">
-              <div><p class="eyebrow">WORKLOADS</p><h2 id="tasks-title">任务列表</h2></div>
-              <span id="task-count" class="count-badge">0 个任务</span>
-            </div>
-            <div id="tasks" class="task-list" aria-live="polite">
-              <div class="empty-state">正在读取任务…</div>
-            </div>
-          </section>
-        </div>
+      <section class="cluster-submit-grid" aria-label="集群资源和任务提交">
+        <section class="panel cluster-panel" aria-labelledby="cluster-title">
+          <div class="section-heading">
+            <div><p class="eyebrow">RESOURCE OVERVIEW</p><h2 id="cluster-title">集群资源</h2></div>
+            <span id="cluster-summary" class="muted-label">读取中…</span>
+          </div>
+          <div id="nodes" class="node-grid" aria-live="polite">
+            <div class="loading-card">正在读取节点资源…</div>
+          </div>
+        </section>
 
         <aside class="panel submit-panel" aria-labelledby="submit-title">
           <div class="section-heading">
@@ -77,6 +65,49 @@
           </form>
           <div class="queue-note"><span class="queue-dot" aria-hidden="true"></span><span>任务状态约每 5 秒自动更新</span></div>
         </aside>
+      </section>
+
+      <section class="workbench-grid" aria-label="验收演示和任务管理">
+        <section class="panel demo-panel" aria-labelledby="demo-title">
+          <div class="section-heading demo-heading">
+            <div><p class="eyebrow">ACCEPTANCE WALKTHROUGH</p><h2 id="demo-title">验收场景演示</h2></div>
+            <div class="demo-controls">
+              <button id="run-next" class="secondary-button" type="button">运行下一步</button>
+              <button id="run-all" class="demo-run-button" type="button">一键运行全部 <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+          <p class="demo-description">按序验证 GPU 分配、排队恢复、幂等操作和异常响应。演示会调用真实 API 并创建任务记录。</p>
+          <div class="demo-steps">
+            <article class="demo-step" data-demo-card="0">
+              <span class="step-number">01</span><div class="step-copy"><strong>4 GPU 分配</strong><small>任务应运行在 node-a</small></div><span class="step-state">待运行</span><button class="step-button" type="button" data-demo-step="0">执行</button>
+            </article>
+            <article class="demo-step" data-demo-card="1">
+              <span class="step-number">02</span><div class="step-copy"><strong>2 GPU 分配</strong><small>任务应运行在 node-b</small></div><span class="step-state">待运行</span><button class="step-button" type="button" data-demo-step="1" disabled>执行</button>
+            </article>
+            <article class="demo-step" data-demo-card="2">
+              <span class="step-number">03</span><div class="step-copy"><strong>资源不足排队</strong><small>额外 1 GPU 任务应进入队列</small></div><span class="step-state">待运行</span><button class="step-button" type="button" data-demo-step="2" disabled>执行</button>
+            </article>
+            <article class="demo-step" data-demo-card="3">
+              <span class="step-number">04</span><div class="step-copy"><strong>完成后自动调度</strong><small>释放 node-a 后，排队任务应运行</small></div><span class="step-state">待运行</span><button class="step-button" type="button" data-demo-step="3" disabled>执行</button>
+            </article>
+            <article class="demo-step" data-demo-card="4">
+              <span class="step-number">05</span><div class="step-copy"><strong>幂等与异常处理</strong><small>重复操作、非法申请和未知任务</small></div><span class="step-state">待运行</span><button class="step-button" type="button" data-demo-step="4" disabled>执行</button>
+            </article>
+          </div>
+          <p class="demo-footnote">如果已有任务，开始时会询问是否清空全部内存任务（含历史任务）；演示任务会保留在列表中。</p>
+        </section>
+
+        <div class="task-column">
+          <section class="panel task-panel" aria-labelledby="tasks-title">
+            <div class="section-heading">
+              <div><p class="eyebrow">WORKLOADS</p><h2 id="tasks-title">任务列表</h2></div>
+              <span id="task-count" class="count-badge">0 个任务</span>
+            </div>
+            <div id="tasks" class="task-list" aria-live="polite">
+              <div class="empty-state">正在读取任务…</div>
+            </div>
+          </section>
+        </div>
       </section>
 
       <footer class="footer"><span>Mini AI Computing Platform</span><span>本地模拟集群 · MVP</span></footer>

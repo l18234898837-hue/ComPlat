@@ -4,6 +4,7 @@ from .scheduler import Scheduler, TaskConflictError, TaskNotFoundError
 from .schemas import (
     ClusterResponse,
     CreateTaskRequest,
+    DemoResetResponse,
     HealthResponse,
     TaskResponse,
 )
@@ -36,6 +37,12 @@ def list_tasks() -> list[dict[str, object]]:
 @router.get("/cluster", response_model=ClusterResponse, tags=["cluster"])
 def get_cluster() -> dict[str, list[dict[str, object]]]:
     return scheduler.get_cluster()
+
+
+@router.post("/demo/reset", response_model=DemoResetResponse, tags=["demo"])
+def reset_demo_cluster() -> dict[str, object]:
+    """Reset in-memory demo state; the UI asks for confirmation before calling."""
+    return {"status": "reset", "cleared_tasks": scheduler.reset()}
 
 
 @router.post("/tasks/{task_id}/complete", response_model=TaskResponse, tags=["tasks"])

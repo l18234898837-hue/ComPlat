@@ -106,6 +106,15 @@ class Scheduler:
                 )
             return {"nodes": nodes}
 
+    def reset(self) -> int:
+        """Clear all in-memory tasks and restore the simulated cluster."""
+        with self._lock:
+            cleared_tasks = len(self._tasks)
+            self._nodes = [Node("node-a", [None] * 4), Node("node-b", [None] * 2)]
+            self._tasks.clear()
+            self._queue.clear()
+            return cleared_tasks
+
     def complete(self, task_id: str) -> dict[str, object]:
         with self._lock:
             task = self._get_task(task_id)

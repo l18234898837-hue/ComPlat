@@ -16,6 +16,11 @@ class HealthResponse(BaseModel):
     service: str
 
 
+class DemoResetResponse(BaseModel):
+    status: str
+    cleared_tasks: int
+
+
 class CreateTaskRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 

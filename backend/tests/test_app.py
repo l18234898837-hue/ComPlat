@@ -69,3 +69,9 @@ def test_task_api_lifecycle_and_error_statuses(monkeypatch) -> None:
     assert canceled.status_code == 200
     assert canceled.json()["status"] == "CANCELED"
     assert client.post(f"/api/tasks/{waiting.json()['id']}/cancel").status_code == 200
+
+    reset = client.post("/api/demo/reset")
+    assert reset.status_code == 200
+    assert reset.json() == {"status": "reset", "cleared_tasks": 3}
+    assert client.get("/api/tasks").json() == []
+    assert client.get("/api/cluster").json()["nodes"][0]["used_gpus"] == 0
