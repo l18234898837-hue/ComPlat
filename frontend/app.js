@@ -8,8 +8,6 @@ const taskForm = document.querySelector("#task-form");
 const submitButton = document.querySelector("#submit-button");
 const defaultRuntimeInput = document.querySelector("#default-runtime-seconds");
 const saveDefaultRuntimeButton = document.querySelector("#save-default-runtime");
-const runNextButton = document.querySelector("#run-next");
-const runAllButton = document.querySelector("#run-all");
 const demoStepButtons = [...document.querySelectorAll("[data-demo-step]")];
 
 const STATUS_LABELS = {
@@ -21,9 +19,13 @@ const STATUS_LABELS = {
 
 let isRefreshing = false;
 let runtimeSettingsLoaded = false;
-const demoState = { completedSteps: 0, busy: false, failed: false, tasks: {} };
-
-class DemoDeclinedError extends Error {}
+const demoScenarios = [
+  { name: "验收演示-4GPU分配", gpu_count: 4 },
+  { name: "验收演示-2GPU分配", gpu_count: 2 },
+  { name: "验收演示-资源排队", gpu_count: 1 },
+  { name: "验收演示-完成后调度", gpu_count: 1 },
+  { name: "验收演示-幂等操作", gpu_count: 1 },
+];
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -48,154 +50,40 @@ async function requestJson(url, options = {}) {
   return payload;
 }
 
-async function requestExpectedStatus(url, options, expectedStatus) {
-  const response = await fetch(url, {
-    ...options,
-    headers: { Accept: "application/json", ...options.headers },
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (response.status !== expectedStatus) {
-    throw new Error(`预期 HTTP ${expectedStatus}，实际为 ${response.status}`);
-  }
-  return payload;
-}
-
-function assertDemo(condition, message) {
-  if (!condition) throw new Error(message);
-}
-
 function setDemoCard(index, state, label, detail) {
   const card = document.querySelector(`[data-demo-card="${index}"]`);
   card.dataset.state = state;
   card.querySelector(".step-state").textContent = label;
   if (detail) card.querySelector(".step-copy small").textContent = detail;
-  const button = card.querySelector(".step-button");
-  if (state === "passed") button.textContent = "完成";
-  if (state === "failed") button.textContent = "失败";
 }
 
-function updateDemoControls() {
-  const allDone = demoState.completedSteps === demoStepButtons.length;
-  runNextButton.disabled = demoState.busy || demoState.failed || allDone;
-  runNextButton.textContent = allDone ? "演示已完成" : "运行下一步";
-  runAllButton.disabled = demoState.busy || demoState.failed || allDone;
-  submitButton.disabled = demoState.busy;
-  tasksElement.inert = demoState.busy;
-  demoStepButtons.forEach((button, index) => {
-    button.disabled = demoState.busy || demoState.failed || index !== demoState.completedSteps || allDone;
-  });
-}
-
-async function executeDemoScenario(index) {
-  if (index === 0) {
-    const existingTasks = await requestJson("/api/tasks");
-    let clearedTasks = 0;
-    if (existingTasks.length > 0) {
-      const confirmed = window.confirm(
-        `当前有 ${existingTasks.length} 个任务。继续演示会清空全部模拟任务，包括运行中任务和历史任务，且无法恢复。是否清空并继续？`,
-      );
-      if (!confirmed) throw new DemoDeclinedError("已取消演示，现有任务未更改。");
-      const reset = await requestJson("/api/demo/reset", { method: "POST" });
-      clearedTasks = reset.cleared_tasks;
-    }
-    const task = await requestJson("/api/tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "演示任务-4GPU", gpu_count: 4 }),
-    });
-    assertDemo(task.status === "RUNNING" && task.node_name === "node-a", "4-GPU 任务没有按预期运行在 node-a。");
-    demoState.tasks.fourGpu = task;
-    const cleanupMessage = clearedTasks ? `已清空 ${clearedTasks} 个旧任务；` : "";
-    return `${cleanupMessage}已分配到 ${task.node_name} / GPU ${task.gpu_ids.join(", ")}`;
-  }
-
-  if (index === 1) {
-    const task = await requestJson("/api/tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "演示任务-2GPU", gpu_count: 2 }),
-    });
-    assertDemo(task.status === "RUNNING" && task.node_name === "node-b", "2-GPU 任务没有按预期运行在 node-b。");
-    demoState.tasks.twoGpu = task;
-    return `已分配到 ${task.node_name} / GPU ${task.gpu_ids.join(", ")}`;
-  }
-
-  if (index === 2) {
-    const task = await requestJson("/api/tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "演示任务-排队", gpu_count: 1 }),
-    });
-    assertDemo(task.status === "QUEUED", "1-GPU 任务未进入等待队列。");
-    demoState.tasks.queued = task;
-    return "集群资源已满，任务状态为 QUEUED";
-  }
-
-  if (index === 3) {
-    const completed = await requestJson(`/api/tasks/${encodeURIComponent(demoState.tasks.fourGpu.id)}/complete`, { method: "POST" });
-    const tasks = await requestJson("/api/tasks");
-    const queued = tasks.find((task) => task.id === demoState.tasks.queued.id);
-    assertDemo(completed.status === "COMPLETED", "第一个任务没有进入 COMPLETED。");
-    assertDemo(queued && queued.status === "RUNNING" && queued.node_name === "node-a", "释放资源后，等待任务没有自动运行在 node-a。");
-    return "首个任务已完成，排队任务自动获得 node-a 的 GPU";
-  }
-
-  const firstTaskId = demoState.tasks.fourGpu.id;
-  const clusterBeforeRepeat = await requestJson("/api/cluster");
-  const repeatedComplete = await requestJson(`/api/tasks/${encodeURIComponent(firstTaskId)}/complete`, { method: "POST" });
-  const clusterAfterRepeat = await requestJson("/api/cluster");
-  assertDemo(repeatedComplete.status === "COMPLETED", "重复完成操作未返回原终态。");
-  assertDemo(JSON.stringify(clusterBeforeRepeat) === JSON.stringify(clusterAfterRepeat), "重复完成操作改变了 GPU 占用。");
-
-  const cancelTask = await requestJson("/api/tasks", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "演示任务-重复取消", gpu_count: 1 }),
-  });
-  assertDemo(cancelTask.status === "RUNNING", "取消幂等性验证任务未能运行。");
-  const firstCancel = await requestJson(`/api/tasks/${encodeURIComponent(cancelTask.id)}/cancel`, { method: "POST" });
-  const clusterAfterCancel = await requestJson("/api/cluster");
-  const repeatedCancel = await requestJson(`/api/tasks/${encodeURIComponent(cancelTask.id)}/cancel`, { method: "POST" });
-  const clusterAfterRepeatedCancel = await requestJson("/api/cluster");
-  assertDemo(firstCancel.status === "CANCELED" && repeatedCancel.status === "CANCELED", "重复取消操作未保持 CANCELED 状态。");
-  assertDemo(JSON.stringify(clusterAfterCancel) === JSON.stringify(clusterAfterRepeatedCancel), "重复取消操作重复释放了 GPU。");
-
-  await requestExpectedStatus("/api/tasks", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "演示任务-非法GPU", gpu_count: 0 }),
-  }, 422);
-  await requestExpectedStatus("/api/tasks/unknown-demo-task/complete", { method: "POST" }, 404);
-  return "重复完成/取消未改变资源；非法申请返回 422，未知任务返回 404";
-}
-
-async function runDemoStep(index) {
-  if (demoState.busy || demoState.failed || index !== demoState.completedSteps) return false;
-  demoState.busy = true;
-  setDemoCard(index, "running", "执行中", "正在调用后端 API 并核验结果…");
+async function createDemoTask(index, button) {
+  const scenario = demoScenarios[index];
+  button.disabled = true;
+  button.textContent = "创建中…";
+  setDemoCard(index, "running", "创建中", "正在通过任务 API 创建单个任务…");
   hideNotice();
-  updateDemoControls();
 
   try {
-    const result = await executeDemoScenario(index);
-    setDemoCard(index, "passed", "通过", result);
-    demoState.completedSteps += 1;
-    showNotice(`场景 ${index + 1} 已通过：${result}`);
+    const task = await requestJson("/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(scenario),
+    });
+    const placement = task.node_name
+      ? `分配到 ${task.node_name} / GPU ${task.gpu_ids.join(", ")}`
+      : "当前资源不足，已进入 FIFO 队列";
+    const result = `任务 ${task.id.slice(0, 8)} · ${STATUS_LABELS[task.status] || task.status} · ${placement}`;
+    setDemoCard(index, "created", "已创建", result);
+    button.textContent = "再创建一个";
+    showNotice(`${result}。完整执行详情已显示在右侧任务列表。`);
     await refreshData();
-    return true;
   } catch (error) {
-    if (error instanceof DemoDeclinedError) {
-      setDemoCard(index, "", "待运行", error.message);
-      showNotice(error.message);
-      return false;
-    }
-    demoState.failed = true;
-    setDemoCard(index, "failed", "未通过", error.message);
-    showNotice(`${error.message} 演示已停止；请重启后端并刷新页面重新开始。`, "error");
-    return false;
+    setDemoCard(index, "failed", "创建失败", error.message);
+    button.textContent = "重试创建";
+    showNotice(error.message || "演示任务创建失败。", "error");
   } finally {
-    demoState.busy = false;
-    updateDemoControls();
+    button.disabled = false;
   }
 }
 
@@ -214,7 +102,7 @@ function formatTime(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? "时间未知"
-    : new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(date);
+    : new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(date);
 }
 
 function formatDuration(seconds) {
@@ -265,12 +153,12 @@ function renderTasks(tasks) {
       MANUAL_COMPLETION: "手动完成",
       USER_CANCELLATION: "用户取消",
     }[task.end_reason];
-    const runtimeInfo = task.status === "RUNNING"
-      ? `<small class="task-runtime">最长 ${formatDuration(task.runtime_limit_seconds)} · 剩余 ${formatDuration(task.remaining_seconds)}</small>`
-      : endReasonLabel ? `<small class="task-runtime">${endReasonLabel}</small>` : "";
     const placement = task.node_name
-      ? `<strong>${escapeHtml(task.node_name)}</strong><small>GPU ${task.gpu_ids.map(escapeHtml).join(", ")}</small>${runtimeInfo}`
-      : `<strong>等待资源</strong><small>FIFO 队列中</small>${runtimeInfo}`;
+      ? `${escapeHtml(task.node_name)} · GPU ${task.gpu_ids.map(escapeHtml).join(", ")}`
+      : "尚未分配（FIFO 队列）";
+    const runtimeInfo = task.status === "RUNNING"
+      ? `运行中 · 剩余 ${formatDuration(task.remaining_seconds)}`
+      : task.status === "QUEUED" ? "排队中 · 获得 GPU 后开始计时" : (endReasonLabel || "已结束");
     let actions = "";
     if (task.status === "RUNNING") {
       actions = `<button class="action-button" type="button" data-action="complete" data-task-id="${escapeHtml(task.id)}">完成</button>
@@ -282,12 +170,17 @@ function renderTasks(tasks) {
     return `<article class="task-row">
       <div class="task-main">
         <p class="task-name" title="${escapeHtml(task.name)}">${escapeHtml(task.name)}</p>
-        <span class="task-id">${escapeHtml(task.id.slice(0, 8))} · ${formatTime(task.created_at)}</span>
-        <span class="status-tag" data-status="${escapeHtml(task.status)}">${STATUS_LABELS[task.status] || escapeHtml(task.status)}</span>
+        <span class="task-id">任务 ID：${escapeHtml(task.id)}</span>
       </div>
+      <span class="status-tag" data-status="${escapeHtml(task.status)}">${STATUS_LABELS[task.status] || escapeHtml(task.status)}</span>
       <span class="task-gpus">${task.gpu_count} 张 GPU</span>
-      <span class="task-location">${placement}</span>
       <span class="task-actions">${actions}</span>
+      <div class="task-details">
+        <span><b>创建时间</b>${formatTime(task.created_at)}</span>
+        <span><b>开始时间</b>${task.started_at ? formatTime(task.started_at) : "尚未开始"}</span>
+        <span><b>运行位置</b>${placement}</span>
+        <span><b>时长 / 执行情况</b>最长 ${formatDuration(task.runtime_limit_seconds)} · ${runtimeInfo}</span>
+      </div>
     </article>`;
   }).join("");
 }
@@ -392,24 +285,9 @@ tasksElement.addEventListener("click", async (event) => {
   }
 });
 
-runNextButton.addEventListener("click", () => runDemoStep(demoState.completedSteps));
-
-runAllButton.addEventListener("click", async () => {
-  if (demoState.busy || demoState.failed) return;
-  while (demoState.completedSteps < demoStepButtons.length && !demoState.failed) {
-    const passed = await runDemoStep(demoState.completedSteps);
-    if (!passed) break;
-  }
-  if (demoState.completedSteps === demoStepButtons.length && !demoState.failed) {
-    showNotice("五个验收场景全部通过。演示任务保留在任务列表中，可逐项查看结果。");
-  }
-});
-
 demoStepButtons.forEach((button) => {
-  button.addEventListener("click", () => runDemoStep(Number(button.dataset.demoStep)));
+  button.addEventListener("click", () => createDemoTask(Number(button.dataset.demoStep), button));
 });
-
-updateDemoControls();
 
 async function poll() {
   await refreshData();

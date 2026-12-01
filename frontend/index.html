@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3f5fa" />
     <title>Mini AI Computing Platform</title>
-    <link rel="stylesheet" href="/static/styles.css?v=20261201-runtime-settings" />
-    <script src="/static/app.js?v=20261201-runtime-settings" defer></script>
+    <link rel="stylesheet" href="/static/styles.css?v=20261201-independent-demo" />
+    <script src="/static/app.js?v=20261201-independent-demo" defer></script>
   </head>
   <body>
     <main class="page-shell">
@@ -82,30 +82,26 @@
         <section class="panel demo-panel" aria-labelledby="demo-title">
           <div class="section-heading demo-heading">
             <div><p class="eyebrow">ACCEPTANCE WALKTHROUGH</p><h2 id="demo-title">验收场景演示</h2></div>
-            <div class="demo-controls">
-              <button id="run-next" class="secondary-button" type="button">运行下一步</button>
-              <button id="run-all" class="demo-run-button" type="button">一键运行全部 <span aria-hidden="true">→</span></button>
-            </div>
           </div>
-          <p class="demo-description">按序验证 GPU 分配、排队恢复、幂等操作和异常响应。演示会调用真实 API 并创建任务记录。</p>
+          <p class="demo-description">点击任一按钮即可通过真实 API 创建一个任务；按钮彼此独立，可重复使用，不会清空已有任务。实际分配和排队结果取决于当前集群资源。</p>
           <div class="demo-steps">
             <article class="demo-step" data-demo-card="0">
-              <span class="step-number">01</span><div class="step-copy"><strong>4 GPU 分配</strong><small>任务应运行在 node-a</small></div><span class="step-state">待运行</span><button class="step-button" type="button" data-demo-step="0">执行</button>
+              <span class="step-number">01</span><div class="step-copy"><strong>创建 4-GPU 任务</strong><small>单次创建一个申请 4 张 GPU 的任务</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-step="0">创建任务</button>
             </article>
             <article class="demo-step" data-demo-card="1">
-              <span class="step-number">02</span><div class="step-copy"><strong>2 GPU 分配</strong><small>任务应运行在 node-b</small></div><span class="step-state">待运行</span><button class="step-button" type="button" data-demo-step="1" disabled>执行</button>
+              <span class="step-number">02</span><div class="step-copy"><strong>创建 2-GPU 任务</strong><small>单次创建一个申请 2 张 GPU 的任务</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-step="1">创建任务</button>
             </article>
             <article class="demo-step" data-demo-card="2">
-              <span class="step-number">03</span><div class="step-copy"><strong>资源不足排队</strong><small>额外 1 GPU 任务应进入队列</small></div><span class="step-state">待运行</span><button class="step-button" type="button" data-demo-step="2" disabled>执行</button>
+              <span class="step-number">03</span><div class="step-copy"><strong>创建 1-GPU 任务</strong><small>用于观察当前资源充足或排队的状态</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-step="2">创建任务</button>
             </article>
             <article class="demo-step" data-demo-card="3">
-              <span class="step-number">04</span><div class="step-copy"><strong>完成后自动调度</strong><small>释放 node-a 后，排队任务应运行</small></div><span class="step-state">待运行</span><button class="step-button" type="button" data-demo-step="3" disabled>执行</button>
+              <span class="step-number">04</span><div class="step-copy"><strong>创建调度观察任务</strong><small>创建一个 1-GPU 任务，再从列表完成占用任务观察调度</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-step="3">创建任务</button>
             </article>
             <article class="demo-step" data-demo-card="4">
-              <span class="step-number">05</span><div class="step-copy"><strong>幂等与异常处理</strong><small>重复操作、非法申请和未知任务</small></div><span class="step-state">待运行</span><button class="step-button" type="button" data-demo-step="4" disabled>执行</button>
+              <span class="step-number">05</span><div class="step-copy"><strong>创建操作验证任务</strong><small>创建一个 1-GPU 任务，可在列表操作并查看状态详情</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-step="4">创建任务</button>
             </article>
           </div>
-          <p class="demo-footnote">如果已有任务，开始时会询问是否清空全部内存任务（含历史任务）；演示任务会保留在列表中。</p>
+          <p class="demo-footnote">这些按钮只负责创建任务，不代替完成、取消等操作；新任务的状态、节点和 GPU 分配结果以右侧任务列表为准。</p>
         </section>
 
         <div class="task-column">
