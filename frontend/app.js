@@ -6,6 +6,7 @@ const clusterSummaryElement = document.querySelector("#cluster-summary");
 const taskCountElement = document.querySelector("#task-count");
 const taskForm = document.querySelector("#task-form");
 const submitButton = document.querySelector("#submit-button");
+const resetResourcesButton = document.querySelector("#reset-resources-button");
 const defaultRuntimeInput = document.querySelector("#default-runtime-seconds");
 const saveDefaultRuntimeButton = document.querySelector("#save-default-runtime");
 const demoActionButtons = [...document.querySelectorAll("[data-demo-action]")];
@@ -20,6 +21,7 @@ const STATUS_LABELS = {
 let isRefreshing = false;
 let runtimeSettingsLoaded = false;
 let demoBusy = false;
+let resetInProgress = false;
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -526,6 +528,58 @@ tasksElement.addEventListener("click", async (event) => {
     showNotice(error.message || `任务${actionLabel}失败。`, "error");
   } finally {
     button.disabled = false;
+  }
+});
+
+resetResourcesButton.addEventListener("click", async () => {
+  if (demoBusy || resetInProgress) return;
+  resetInProgress = true;
+  resetResourcesButton.disabled = true;
+  resetResourcesButton.textContent = "正在检查…";
+  submitButton.disabled = true;
+  tasksElement.inert = true;
+  demoActionButtons.forEach((button) => { button.disabled = true; });
+  hideNotice();
+
+  try {
+    const tasks = await requestJson("/api/tasks");
+    const activeTasks = tasks.filter((task) => task.status === "RUNNING" || task.status === "QUEUED");
+    if (activeTasks.length === 0) {
+      showNotice("当前没有运行中或排队中的任务，集群资源已空闲。");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "即将取消 " + activeTasks.length + " 个运行中或排队中的任务并释放 GPU。已完成和已取消的历史任务会保留。是否继续？",
+    );
+    if (!confirmed) return;
+
+    resetResourcesButton.textContent = "正在释放…";
+
+    let canceledCount = 0;
+    for (const task of activeTasks) {
+      try {
+        const canceled = await requestJson("/api/tasks/" + encodeURIComponent(task.id) + "/cancel", { method: "POST" });
+        if (canceled.status === "CANCELED") canceledCount += 1;
+      } catch (error) {
+        const latestTasks = await requestJson("/api/tasks");
+        const latestTask = latestTasks.find((item) => item.id === task.id);
+        if (latestTask?.status === "RUNNING" || latestTask?.status === "QUEUED") throw error;
+      }
+    }
+
+    showNotice("已取消 " + canceledCount + " 个任务并释放 GPU；历史任务记录保留。");
+    await refreshData();
+  } catch (error) {
+    showNotice(error.message || "重置集群资源失败，请重试。", "error");
+    await refreshData();
+  } finally {
+    resetInProgress = false;
+    resetResourcesButton.disabled = false;
+    resetResourcesButton.textContent = "重置资源";
+    submitButton.disabled = demoBusy;
+    tasksElement.inert = false;
+    demoActionButtons.forEach((button) => { button.disabled = demoBusy; });
   }
 });
 

@@ -54,6 +54,10 @@ h1 { margin-bottom: 9px; font-size: clamp(30px, 4vw, 39px); letter-spacing: -.05
 .panel { min-width: 0; padding: 22px; border: 1px solid #e5e9f1; border-radius: 16px; background: rgba(255,255,255,.88); box-shadow: 0 9px 26px rgba(28,43,79,.035); }
 .cluster-panel { display: flex; min-height: 340px; flex-direction: column; }
 .cluster-panel .node-grid { flex: 1; align-items: stretch; }
+.cluster-heading-actions { display: flex; align-items: center; gap: 10px; }
+.reset-resources-button { color: #a44942; }
+.reset-resources-button:not(:disabled):hover { border-color: #f1c4c1; color: #b42318; }
+.reset-resources-button:disabled { cursor: wait; opacity: .6; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .section-heading .eyebrow { margin-bottom: 5px; }
 h2 { margin-bottom: 0; font-size: 17px; letter-spacing: -.035em; }

@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3f5fa" />
     <title>Mini AI Computing Platform</title>
-    <link rel="stylesheet" href="/static/styles.css?v=20261201-expanded-scenarios" />
-    <script src="/static/app.js?v=20261201-expanded-scenarios" defer></script>
+    <link rel="stylesheet" href="/static/styles.css?v=20261201-reset-resources" />
+    <script src="/static/app.js?v=20261201-reset-resources" defer></script>
   </head>
   <body>
     <main class="page-shell">
@@ -33,7 +33,10 @@
         <section class="panel cluster-panel" aria-labelledby="cluster-title">
           <div class="section-heading">
             <div><p class="eyebrow">RESOURCE OVERVIEW</p><h2 id="cluster-title">集群资源</h2></div>
-            <span id="cluster-summary" class="muted-label">读取中…</span>
+            <div class="cluster-heading-actions">
+              <span id="cluster-summary" class="muted-label">读取中…</span>
+              <button id="reset-resources-button" class="secondary-button reset-resources-button" type="button">重置资源</button>
+            </div>
           </div>
           <div id="nodes" class="node-grid" aria-live="polite">
             <div class="loading-card">正在读取节点资源…</div>
