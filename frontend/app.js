@@ -75,13 +75,24 @@ function setDemoBusy(button, label) {
   tasksElement.inert = true;
 }
 
-async function prepareSchedulingFlow() {
+async function requireEmptyCluster(label) {
   const [tasks, cluster] = await Promise.all([requestJson("/api/tasks"), requestJson("/api/cluster")]);
-  const activeTasks = tasks.filter((task) => task.status === "RUNNING" || task.status === "QUEUED");
-  const allGpusFree = cluster.nodes.every((node) => node.used_gpus === 0);
-  if (activeTasks.length > 0 || !allGpusFree) {
-    throw new Error("调度演示需要空闲集群。请先完成或取消当前运行/排队任务；已有历史任务会保留，不会被清空。");
+  if (tasks.some((task) => task.status === "RUNNING" || task.status === "QUEUED")
+      || cluster.nodes.some((node) => node.used_gpus > 0)) {
+    throw new Error(label + "需要空闲集群。请先完成或取消运行/排队任务；已有历史任务不会被删除。");
   }
+}
+
+function createTaskRequest(name, gpuCount, runtimeSeconds = 120) {
+  return requestJson("/api/tasks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, gpu_count: gpuCount, runtime_limit_seconds: runtimeSeconds }),
+  });
+}
+
+async function prepareSchedulingFlow() {
+  await requireEmptyCluster("调度演示");
 
   const runId = Date.now().toString(36);
   const specs = [
@@ -91,11 +102,7 @@ async function prepareSchedulingFlow() {
   ];
   const createdTasks = [];
   for (const spec of specs) {
-    const task = await requestJson("/api/tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(spec),
-    });
+    const task = await createTaskRequest(spec.name, spec.gpu_count);
     createdTasks.push(task);
   }
 
@@ -119,11 +126,7 @@ async function verifyIdempotency() {
   if (freeGpuCount < 2) throw new Error("幂等校验需要至少 2 张空闲 GPU，请先完成或取消部分运行任务。");
 
   const runId = Date.now().toString(36);
-  const createOneGpu = (suffix) => requestJson("/api/tasks", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: `幂等-${runId}-${suffix}`, gpu_count: 1 }),
-  });
+  const createOneGpu = (suffix) => createTaskRequest("幂等-" + runId + "-" + suffix, 1);
   const completedTask = await createOneGpu("重复完成");
   const canceledTask = await createOneGpu("重复取消");
   if (completedTask.status !== "RUNNING" || canceledTask.status !== "RUNNING") {
@@ -166,6 +169,138 @@ async function verifyErrorHandling() {
   showNotice(responseDetail);
 }
 
+async function verifyCancelQueueRecovery() {
+  await requireEmptyCluster("取消队首恢复调度演示");
+  const runId = Date.now().toString(36);
+  const fullNode = await createTaskRequest("取消队首-" + runId + "-占满node-a", 4);
+  const secondNode = await createTaskRequest("取消队首-" + runId + "-占满node-b", 2);
+  const queueHead = await createTaskRequest("取消队首-" + runId + "-队首4GPU", 4);
+  const smallWaiter = await createTaskRequest("取消队首-" + runId + "-后续1GPU", 1);
+  if (fullNode.status !== "RUNNING" || secondNode.status !== "RUNNING"
+      || queueHead.status !== "QUEUED" || smallWaiter.status !== "QUEUED") {
+    throw new Error("资源占用或初始排队状态与预期不同。任务保留在右侧列表，请检查集群后重试。");
+  }
+
+  await requestJson("/api/tasks/" + encodeURIComponent(queueHead.id) + "/cancel", { method: "POST" });
+  const tasks = await requestJson("/api/tasks");
+  const canceled = tasks.find((task) => task.id === queueHead.id);
+  const resumed = tasks.find((task) => task.id === smallWaiter.id);
+  const passed = canceled?.status === "CANCELED" && resumed?.status === "RUNNING" && resumed.node_name === "node-a";
+  const detail = "取消队首 4-GPU：" + (canceled?.status || "未知") + "；后续 1-GPU：" + (resumed?.status || "未知")
+    + (resumed?.node_name ? " / " + resumed.node_name : "");
+  setDemoCard(3, passed ? "created" : "failed", passed ? "校验通过" : "校验失败", detail);
+  showNotice(passed ? detail + "，取消后已重新调度。" : detail + "，结果与预期不符。", passed ? "success" : "error");
+}
+
+async function verifyFifoHeadOfLineBlocking() {
+  await requireEmptyCluster("FIFO 队首阻塞演示");
+  const runId = Date.now().toString(36);
+  const largeTask = await createTaskRequest("FIFO-" + runId + "-node-a占用", 4);
+  const smallNodeTask = await createTaskRequest("FIFO-" + runId + "-node-b占用", 2);
+  const largeHead = await createTaskRequest("FIFO-" + runId + "-队首4GPU", 4);
+  const smallWaiter = await createTaskRequest("FIFO-" + runId + "-后续1GPU", 1);
+  if ([largeTask, smallNodeTask].some((task) => task.status !== "RUNNING")
+      || [largeHead, smallWaiter].some((task) => task.status !== "QUEUED")) {
+    throw new Error("FIFO 队列未按预期建立。任务保留在右侧列表，请检查集群后重试。");
+  }
+
+  await requestJson("/api/tasks/" + encodeURIComponent(smallNodeTask.id) + "/complete", { method: "POST" });
+  const tasks = await requestJson("/api/tasks");
+  const head = tasks.find((task) => task.id === largeHead.id);
+  const waiter = tasks.find((task) => task.id === smallWaiter.id);
+  const passed = head?.status === "QUEUED" && waiter?.status === "QUEUED";
+  const detail = "释放 node-b 的 2 张 GPU 后，队首 4-GPU：" + (head?.status || "未知")
+    + "；后续 1-GPU：" + (waiter?.status || "未知");
+  setDemoCard(4, passed ? "created" : "failed", passed ? "校验通过" : "校验失败", detail);
+  showNotice(passed ? detail + "，小任务按严格 FIFO 继续等待。" : detail + "，结果与预期不符。", passed ? "success" : "error");
+}
+
+async function verifyTimeoutRecovery(button) {
+  await requireEmptyCluster("超时释放演示");
+  const runId = Date.now().toString(36);
+  const expiring = await createTaskRequest("超时-" + runId + "-3秒任务", 4, 3);
+  const remainingCapacity = await createTaskRequest("超时-" + runId + "-node-b占用", 2, 120);
+  const waiter = await createTaskRequest("超时-" + runId + "-等待任务", 1, 120);
+  if (expiring.status !== "RUNNING" || remainingCapacity.status !== "RUNNING" || waiter.status !== "QUEUED") {
+    throw new Error("超时演示初始状态与预期不符，已创建任务保留在右侧列表。");
+  }
+
+  const deadline = Date.now() + 15000;
+  let expired;
+  let resumed;
+  while (Date.now() < deadline) {
+    const tasks = await requestJson("/api/tasks");
+    expired = tasks.find((task) => task.id === expiring.id);
+    resumed = tasks.find((task) => task.id === waiter.id);
+    if (expired?.status === "COMPLETED" && expired.end_reason === "TIME_LIMIT" && resumed?.status === "RUNNING") break;
+    const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    setDemoCard(5, "running", "等待自动超时", "短任务剩余约 " + remaining + " 秒；到期后会检查排队任务是否启动。");
+    button.textContent = "等待超时…";
+    await new Promise((resolve) => window.setTimeout(resolve, 500));
+  }
+  const passed = expired?.status === "COMPLETED" && expired.end_reason === "TIME_LIMIT"
+    && resumed?.status === "RUNNING" && resumed.node_name === "node-a";
+  const detail = "短任务：" + (expired?.end_reason === "TIME_LIMIT" ? "超时完成" : expired?.status || "未完成")
+    + "；等待任务：" + (resumed?.status || "未知") + (resumed?.node_name ? " / " + resumed.node_name : "");
+  setDemoCard(5, passed ? "created" : "failed", passed ? "校验通过" : "校验失败", detail);
+  showNotice(passed ? detail + "，超时后 GPU 已释放并自动调度。" : detail + "，未在预期时间内完成。", passed ? "success" : "error");
+}
+
+async function verifyConcurrentSubmission() {
+  await requireEmptyCluster("并发提交演示");
+  const runId = Date.now().toString(36);
+  const submitted = await Promise.all(Array.from({ length: 8 }, (_, index) =>
+    createTaskRequest("并发-" + runId + "-" + (index + 1), 1, 120)));
+  const [tasks, cluster] = await Promise.all([requestJson("/api/tasks"), requestJson("/api/cluster")]);
+  const createdIds = new Set(submitted.map((task) => task.id));
+  const createdTasks = tasks.filter((task) => createdIds.has(task.id));
+  const running = createdTasks.filter((task) => task.status === "RUNNING");
+  const queued = createdTasks.filter((task) => task.status === "QUEUED");
+  const gpuOwners = cluster.nodes.flatMap((node) => node.gpus.map((gpu) => gpu.task_id).filter(Boolean));
+  const ownerCounts = new Map();
+  gpuOwners.forEach((id) => ownerCounts.set(id, (ownerCounts.get(id) || 0) + 1));
+  const used = cluster.nodes.reduce((count, node) => count + node.used_gpus, 0);
+  const assignmentsMatch = running.every((task) => task.gpu_ids.length === task.gpu_count)
+    && running.every((task) => task.gpu_ids.length === 1)
+    && running.every((task) => gpuOwners.filter((owner) => owner === task.id).length === 1);
+  const passed = createdTasks.length === 8 && running.length === 6 && queued.length === 2
+    && used === 6 && ownerCounts.size === 6 && [...ownerCounts.values()].every((count) => count === 1)
+    && assignmentsMatch;
+  const detail = "并发提交 " + createdTasks.length + " 个；运行 " + running.length + " 个；排队 " + queued.length
+    + " 个；GPU 使用 " + used + "/6；重复占用 " + (ownerCounts.size === used ? "无" : "有");
+  setDemoCard(6, passed ? "created" : "failed", passed ? "校验通过" : "校验失败", detail);
+  showNotice(detail, passed ? "success" : "error");
+}
+
+async function verifyExpandedErrorCases() {
+  const [tasks, cluster] = await Promise.all([requestJson("/api/tasks"), requestJson("/api/cluster")]);
+  if (tasks.some((task) => task.status === "QUEUED")
+      || cluster.nodes.reduce((count, node) => count + node.available_gpus, 0) < 2) {
+    throw new Error("异常边界演示需要没有排队任务且至少有 2 张空闲 GPU。");
+  }
+  const tooManyGpus = await requestExpectedStatus("/api/tasks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "异常-单节点超限", gpu_count: 5 }),
+  }, 422);
+  const completedTask = await createTaskRequest("异常-已完成", 1);
+  const canceledTask = await createTaskRequest("异常-已取消", 1);
+  if (completedTask.status !== "RUNNING" || canceledTask.status !== "RUNNING") {
+    throw new Error("无法准备终态冲突测试任务；已创建任务保留在右侧列表。");
+  }
+  await requestJson("/api/tasks/" + encodeURIComponent(completedTask.id) + "/complete", { method: "POST" });
+  await requestJson("/api/tasks/" + encodeURIComponent(canceledTask.id) + "/cancel", { method: "POST" });
+  const [cancelCompleted, completeCanceled] = await Promise.all([
+    requestExpectedStatus("/api/tasks/" + encodeURIComponent(completedTask.id) + "/cancel", { method: "POST" }, 409),
+    requestExpectedStatus("/api/tasks/" + encodeURIComponent(canceledTask.id) + "/complete", { method: "POST" }, 409),
+  ]);
+  const passed = tooManyGpus.status === 422 && cancelCompleted.status === 409 && completeCanceled.status === 409;
+  const detail = "单节点申请 5 GPU：HTTP " + tooManyGpus.status + "；取消已完成任务：HTTP "
+    + cancelCompleted.status + "；完成已取消任务：HTTP " + completeCanceled.status;
+  setDemoCard(7, passed ? "created" : "failed", passed ? "校验通过" : "校验失败", detail);
+  showNotice(detail, passed ? "success" : "error");
+}
+
 async function runDemoAction(button) {
   const action = button.dataset.demoAction;
   const index = Number(button.dataset.demoCard);
@@ -178,6 +313,11 @@ async function runDemoAction(button) {
     if (action === "prepare-flow") await prepareSchedulingFlow();
     if (action === "idempotency") await verifyIdempotency();
     if (action === "errors") await verifyErrorHandling();
+    if (action === "cancel-queue") await verifyCancelQueueRecovery();
+    if (action === "fifo-block") await verifyFifoHeadOfLineBlocking();
+    if (action === "timeout") await verifyTimeoutRecovery(button);
+    if (action === "concurrent") await verifyConcurrentSubmission();
+    if (action === "error-boundaries") await verifyExpandedErrorCases();
     await refreshData();
   } catch (error) {
     setDemoCard(index, "failed", "未完成", error.message);

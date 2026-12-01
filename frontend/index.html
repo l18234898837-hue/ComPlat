@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3f5fa" />
     <title>Mini AI Computing Platform</title>
-    <link rel="stylesheet" href="/static/styles.css?v=20261201-acceptance-flow" />
-    <script src="/static/app.js?v=20261201-acceptance-flow" defer></script>
+    <link rel="stylesheet" href="/static/styles.css?v=20261201-expanded-scenarios" />
+    <script src="/static/app.js?v=20261201-expanded-scenarios" defer></script>
   </head>
   <body>
     <main class="page-shell">
@@ -94,8 +94,23 @@
             <article class="demo-step" data-demo-card="2">
               <span class="step-number">06</span><div class="step-copy"><strong>异常输入校验</strong><small>检查非法 GPU 申请和不存在任务的操作响应</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="errors" data-demo-card="2" data-label="运行异常校验">运行异常校验</button>
             </article>
+            <article class="demo-step" data-demo-card="3">
+              <span class="step-number">07</span><div class="step-copy"><strong>取消队首后恢复调度</strong><small>取消排队中的 4-GPU 队首，检查后续 1-GPU 是否启动</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="cancel-queue" data-demo-card="3" data-label="运行取消调度演示">运行场景</button>
+            </article>
+            <article class="demo-step" data-demo-card="4">
+              <span class="step-number">08</span><div class="step-copy"><strong>FIFO 队首阻塞</strong><small>释放 2 张 GPU，检查队首 4-GPU 阻塞后续 1-GPU</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="fifo-block" data-demo-card="4" data-label="运行 FIFO 演示">运行场景</button>
+            </article>
+            <article class="demo-step" data-demo-card="5">
+              <span class="step-number">09</span><div class="step-copy"><strong>超时释放并恢复调度</strong><small>创建 3 秒任务，等待超时释放资源并检查排队恢复</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="timeout" data-demo-card="5" data-label="运行超时演示">运行场景</button>
+            </article>
+            <article class="demo-step" data-demo-card="6">
+              <span class="step-number">10</span><div class="step-copy"><strong>并发提交资源校验</strong><small>同时提交 8 个任务，检查 6 张 GPU 无重复分配且余量排队</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="concurrent" data-demo-card="6" data-label="运行并发演示">运行场景</button>
+            </article>
+            <article class="demo-step" data-demo-card="7">
+              <span class="step-number">11</span><div class="step-copy"><strong>资源与状态边界</strong><small>验证超单节点 GPU 申请和互斥终态操作的错误响应</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="error-boundaries" data-demo-card="7" data-label="运行边界校验">运行校验</button>
+            </article>
           </div>
-          <p class="demo-footnote">调度流程要求集群空闲，以确保分配结果可复现；幂等校验要求至少 2 张空闲 GPU 且没有排队任务。已有历史任务会保留。创建任务的状态和 GPU 明细显示在右侧列表。</p>
+          <p class="demo-footnote">多项资源调度演示要求集群空闲，以保证结果可复现；幂等和边界校验需要相应空闲 GPU。已有历史任务不会被删除；所有新建任务与状态明细显示在右侧列表。超时场景约等待 3–5 秒。</p>
         </section>
 
         <div class="task-column">
