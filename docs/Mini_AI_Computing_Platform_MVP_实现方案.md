@@ -96,6 +96,7 @@ mini-ai-computing-platform/
 - 取消 `QUEUED` 任务：从等待队列移除并标为 `CANCELED`，然后立即从新的队首重新尝试调度。这样当被取消的队首任务原本阻塞了后续任务时，可及时使用当前空闲资源。
 - 取消 `RUNNING` 任务：释放其 GPU，标为 `CANCELED`，再尝试调度等待任务。
 - 完成 `RUNNING` 任务：释放其 GPU，标为 `COMPLETED`，再尝试调度等待任务。
+- 每个任务使用提交时确定的最长运行时长；任务进入 `RUNNING` 后开始计时，排队期间不计时。到期后由后端自动标为 `COMPLETED` 并释放 GPU。
 - 对同一终态重复执行相同操作：返回当前任务，不重复释放资源。
 - 对排队任务执行完成操作：返回冲突错误。
 - 尝试把一种终态转换成另一种终态：返回冲突错误。
@@ -115,11 +116,12 @@ mini-ai-computing-platform/
 ```json
 {
   "name": "模型训练",
-  "gpu_count": 2
+  "gpu_count": 2,
+  "runtime_limit_seconds": 120
 }
 ```
 
-成功返回 `201 Created`。任务资源充足时为 `RUNNING`，否则为 `QUEUED`。
+`runtime_limit_seconds` 可省略或设为 `null`，此时任务使用当前平台默认值；也可为该任务指定 1–86400 秒。成功返回 `201 Created`。任务资源充足时为 `RUNNING`，否则为 `QUEUED`。
 
 ```json
 {
@@ -129,7 +131,11 @@ mini-ai-computing-platform/
   "status": "RUNNING",
   "node_name": "node-b",
   "gpu_ids": [0, 1],
-  "created_at": "2026-11-30T10:00:00Z"
+  "created_at": "2026-11-30T10:00:00Z",
+  "started_at": "2026-11-30T10:00:00Z",
+  "runtime_limit_seconds": 120,
+  "remaining_seconds": 120,
+  "end_reason": null
 }
 ```
 
@@ -192,7 +198,16 @@ mini-ai-computing-platform/
 
 前端可根据每张 GPU 的 `task_id` 是否为空显示空闲或占用状态。
 
-### 5.4 完成或取消任务
+### 5.4 查询和更新默认运行时长
+
+```text
+GET /api/settings/runtime
+PUT /api/settings/runtime
+```
+
+GET 返回 `{"default_runtime_seconds": 300}`。PUT 请求也使用 `default_runtime_seconds` 字段，取值范围为 1–86400 秒。页面中的默认值只作用于之后提交的新任务；单任务显式指定的运行时长优先。默认值保存在进程内存中，服务重启后恢复为环境变量配置值或 300 秒。
+
+### 5.5 完成或取消任务
 
 ```text
 POST /api/tasks/{task_id}/complete
@@ -215,7 +230,9 @@ POST /api/tasks/{task_id}/cancel
 
 1. **任务提交表单：** 输入任务名称和 GPU 数量，展示校验或 API 错误。
 2. **集群资源面板：** 展示每个节点的 GPU 总数、使用数、空闲数及各卡占用情况。
-3. **任务列表：** 展示任务名称、GPU 需求、状态、节点、GPU 编号和创建时间；只在适用状态显示完成或取消按钮。
+3. **任务列表：** 展示任务名称、GPU 需求、状态、节点、GPU 编号、创建时间和运行剩余时间；只在适用状态显示完成或取消按钮。
+
+提交面板可更新所有新任务的默认最长运行时长，也可为本次提交的任务单独设置 1–86400 秒；时间输入和 API 字段均以秒为单位。
 
 `app.js` 通过 API 加载数据、提交任务和触发操作，并每隔几秒刷新任务及集群状态。前端不维护独立的模拟任务数据，也不需要 WebSocket、复杂图表、账号系统或筛选功能。
 

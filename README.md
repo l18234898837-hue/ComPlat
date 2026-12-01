@@ -68,12 +68,13 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 | `POST` | `/api/tasks` | 提交任务，JSON 包含 `name`、`gpu_count` |
 | `GET` | `/api/tasks` | 按创建顺序列出任务 |
 | `GET` | `/api/cluster` | 查询节点与 GPU 占用 |
+| `GET` / `PUT` | `/api/settings/runtime` | 查询或更新新任务的默认最长时长（秒） |
 | `POST` | `/api/tasks/{task_id}/complete` | 手动完成运行中任务 |
 | `POST` | `/api/tasks/{task_id}/cancel` | 取消运行中或排队中任务 |
 
 任务 GPU 数量必须是 1 到 4 的整数，名称去除首尾空格后不能为空。无效输入返回 `422`，任务不存在返回 `404`，不允许的状态转换返回 `409`。对相同终态重复操作是幂等的，不会重复释放资源。
 
-默认运行时长为 300 秒。可在启动后端前设置环境变量 `TASK_MAX_RUNTIME_SECONDS` 覆盖该值，例如 PowerShell 中运行 `$env:TASK_MAX_RUNTIME_SECONDS = "60"` 可将最长时长设为 1 分钟。计时在任务进入 `RUNNING` 时开始；后端后台检查器会在到期后自动标记 `COMPLETED`，响应中的 `end_reason` 为 `TIME_LIMIT`。页面展示任务剩余时长和结束原因。
+默认运行时长为 300 秒。页面可更新“所有新任务默认时长”，也可在提交单个任务时填写覆盖值（1–86400 秒）；单任务不填写时继承提交时的默认值。修改默认值不影响已提交的排队或运行任务。默认值可在启动后端前通过环境变量 `TASK_MAX_RUNTIME_SECONDS` 设置，例如 PowerShell 中运行 `$env:TASK_MAX_RUNTIME_SECONDS = "60"` 可将初始默认值设为 60 秒。计时在任务进入 `RUNNING` 时开始；后端后台检查器会在到期后自动标记 `COMPLETED`，响应中的 `end_reason` 为 `TIME_LIMIT`。页面展示任务的最长时长、剩余时长和结束原因。默认设置保存在进程内存中，服务重启后恢复为环境变量指定值或 300 秒。
 
 提交示例：
 

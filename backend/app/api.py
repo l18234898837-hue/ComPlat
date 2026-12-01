@@ -6,6 +6,8 @@ from .schemas import (
     CreateTaskRequest,
     DemoResetResponse,
     HealthResponse,
+    RuntimeSettingsRequest,
+    RuntimeSettingsResponse,
     TaskResponse,
 )
 
@@ -26,7 +28,11 @@ def health_check() -> HealthResponse:
     tags=["tasks"],
 )
 def create_task(request: CreateTaskRequest) -> dict[str, object]:
-    return scheduler.submit(request.name, request.gpu_count)
+    return scheduler.submit(
+        request.name,
+        request.gpu_count,
+        runtime_limit_seconds=request.runtime_limit_seconds,
+    )
 
 
 @router.get("/tasks", response_model=list[TaskResponse], tags=["tasks"])
@@ -37,6 +43,25 @@ def list_tasks() -> list[dict[str, object]]:
 @router.get("/cluster", response_model=ClusterResponse, tags=["cluster"])
 def get_cluster() -> dict[str, list[dict[str, object]]]:
     return scheduler.get_cluster()
+
+
+@router.get(
+    "/settings/runtime",
+    response_model=RuntimeSettingsResponse,
+    tags=["settings"],
+)
+def get_runtime_settings() -> dict[str, int]:
+    return {"default_runtime_seconds": scheduler.max_runtime_seconds}
+
+
+@router.put(
+    "/settings/runtime",
+    response_model=RuntimeSettingsResponse,
+    tags=["settings"],
+)
+def update_runtime_settings(request: RuntimeSettingsRequest) -> dict[str, int]:
+    seconds = scheduler.set_default_runtime_seconds(request.default_runtime_seconds)
+    return {"default_runtime_seconds": seconds}
 
 
 @router.post("/demo/reset", response_model=DemoResetResponse, tags=["demo"])

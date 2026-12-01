@@ -6,6 +6,8 @@ const clusterSummaryElement = document.querySelector("#cluster-summary");
 const taskCountElement = document.querySelector("#task-count");
 const taskForm = document.querySelector("#task-form");
 const submitButton = document.querySelector("#submit-button");
+const defaultRuntimeInput = document.querySelector("#default-runtime-seconds");
+const saveDefaultRuntimeButton = document.querySelector("#save-default-runtime");
 const runNextButton = document.querySelector("#run-next");
 const runAllButton = document.querySelector("#run-all");
 const demoStepButtons = [...document.querySelectorAll("[data-demo-step]")];
@@ -18,6 +20,7 @@ const STATUS_LABELS = {
 };
 
 let isRefreshing = false;
+let runtimeSettingsLoaded = false;
 const demoState = { completedSteps: 0, busy: false, failed: false, tasks: {} };
 
 class DemoDeclinedError extends Error {}
@@ -293,10 +296,15 @@ async function refreshData() {
   if (isRefreshing) return;
   isRefreshing = true;
   try {
-    const [tasks, cluster] = await Promise.all([
+    const [tasks, cluster, runtimeSettings] = await Promise.all([
       requestJson("/api/tasks"),
       requestJson("/api/cluster"),
+      requestJson("/api/settings/runtime"),
     ]);
+    if (!runtimeSettingsLoaded || document.activeElement !== defaultRuntimeInput) {
+      defaultRuntimeInput.value = runtimeSettings.default_runtime_seconds;
+      runtimeSettingsLoaded = true;
+    }
     renderTasks(tasks);
     renderNodes(cluster.nodes, tasks);
     statusElement.dataset.state = "connected";
@@ -318,6 +326,7 @@ taskForm.addEventListener("submit", async (event) => {
   submitButton.disabled = true;
 
   const formData = new FormData(taskForm);
+  const taskRuntimeValue = formData.get("runtime_limit_seconds");
   try {
     const task = await requestJson("/api/tasks", {
       method: "POST",
@@ -325,6 +334,7 @@ taskForm.addEventListener("submit", async (event) => {
       body: JSON.stringify({
         name: formData.get("name"),
         gpu_count: Number(formData.get("gpu_count")),
+        runtime_limit_seconds: taskRuntimeValue ? Number(taskRuntimeValue) : null,
       }),
     });
     taskForm.reset();
@@ -334,6 +344,30 @@ taskForm.addEventListener("submit", async (event) => {
     showNotice(error.message || "任务提交失败，请检查输入后重试。", "error");
   } finally {
     submitButton.disabled = false;
+  }
+});
+
+saveDefaultRuntimeButton.addEventListener("click", async () => {
+  const seconds = Number(defaultRuntimeInput.value);
+  if (!Number.isInteger(seconds) || seconds < 1 || seconds > 86400) {
+    showNotice("默认时长必须是 1 到 86400 之间的整数秒。", "error");
+    return;
+  }
+
+  saveDefaultRuntimeButton.disabled = true;
+  hideNotice();
+  try {
+    const settings = await requestJson("/api/settings/runtime", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ default_runtime_seconds: seconds }),
+    });
+    defaultRuntimeInput.value = settings.default_runtime_seconds;
+    showNotice(`新任务的默认最长时长已设置为 ${settings.default_runtime_seconds} 秒。`);
+  } catch (error) {
+    showNotice(error.message || "保存默认时长失败。", "error");
+  } finally {
+    saveDefaultRuntimeButton.disabled = false;
   }
 });
 

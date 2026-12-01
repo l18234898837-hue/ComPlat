@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3f5fa" />
     <title>Mini AI Computing Platform</title>
-    <link rel="stylesheet" href="/static/styles.css?v=20261201-runtime1" />
-    <script src="/static/app.js?v=20261201-runtime1" defer></script>
+    <link rel="stylesheet" href="/static/styles.css?v=20261201-runtime-settings" />
+    <script src="/static/app.js?v=20261201-runtime-settings" defer></script>
   </head>
   <body>
     <main class="page-shell">
@@ -46,6 +46,14 @@
             <span class="form-icon" aria-hidden="true">＋</span>
           </div>
           <p class="form-intro">资源不足时任务按 FIFO 排队。运行任务按后端配置的最长时长自动完成并释放 GPU，也可手动提前完成。</p>
+          <div class="default-runtime-setting">
+            <label for="default-runtime-seconds">所有新任务默认时长（秒）</label>
+            <div class="runtime-setting-row">
+              <input id="default-runtime-seconds" type="number" min="1" max="86400" step="1" value="300" />
+              <button id="save-default-runtime" class="secondary-button" type="button">保存默认值</button>
+            </div>
+            <p class="field-hint">更新后只影响新提交的任务；已有任务保留原时长。</p>
+          </div>
           <form id="task-form">
             <label for="task-name">任务名称</label>
             <input id="task-name" name="name" type="text" maxlength="80" placeholder="例如：视频生成推理" required />
@@ -61,6 +69,9 @@
               <span aria-hidden="true">⌄</span>
             </div>
             <p class="field-hint">单个任务必须完整放入同一节点，最多申请 4 张。</p>
+            <label for="task-runtime-seconds">本任务最长时长（秒，可选）</label>
+            <input id="task-runtime-seconds" name="runtime_limit_seconds" type="number" min="1" max="86400" step="1" placeholder="留空使用默认值" />
+            <p class="field-hint">允许 1–86400 秒；超时后自动完成并释放 GPU。</p>
             <button id="submit-button" class="primary-button" type="submit"><span>提交计算任务</span><span aria-hidden="true">→</span></button>
           </form>
           <div class="queue-note"><span class="queue-dot" aria-hidden="true"></span><span>任务状态约每 5 秒自动更新</span></div>

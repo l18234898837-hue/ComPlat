@@ -125,3 +125,17 @@ def test_runtime_limit_starts_when_scheduled_and_releases_resources() -> None:
     assert expired_queued["status"] == TaskStatus.COMPLETED.value
     assert expired_queued["end_reason"] == "TIME_LIMIT"
     assert scheduler.get_cluster()["nodes"][0]["used_gpus"] == 0
+
+
+def test_default_runtime_and_per_task_override() -> None:
+    scheduler = Scheduler(max_runtime_seconds=300)
+    first = scheduler.submit("uses-initial-default", 1)
+
+    assert scheduler.set_default_runtime_seconds(90) == 90
+    second = scheduler.submit("uses-updated-default", 1)
+    custom = scheduler.submit("uses-task-override", 1, runtime_limit_seconds=17)
+
+    tasks = {task["id"]: task for task in scheduler.list_tasks()}
+    assert tasks[first["id"]]["runtime_limit_seconds"] == 300
+    assert tasks[second["id"]]["runtime_limit_seconds"] == 90
+    assert tasks[custom["id"]]["runtime_limit_seconds"] == 17

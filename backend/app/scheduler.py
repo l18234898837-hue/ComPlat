@@ -9,7 +9,7 @@ from time import monotonic
 from typing import Callable, Optional
 from uuid import uuid4
 
-from .config import TASK_MAX_RUNTIME_SECONDS
+from .config import MAX_TASK_RUNTIME_SECONDS, TASK_MAX_RUNTIME_SECONDS
 from .schemas import TaskStatus
 
 
@@ -77,16 +77,39 @@ class Scheduler:
             isinstance(max_runtime_seconds, bool)
             or not isinstance(max_runtime_seconds, int)
             or max_runtime_seconds < 1
+            or max_runtime_seconds > MAX_TASK_RUNTIME_SECONDS
         ):
             raise ValueError("max_runtime_seconds must be a positive integer")
         self._lock = RLock()
-        self.max_runtime_seconds = max_runtime_seconds
+        self._max_runtime_seconds = max_runtime_seconds
         self._monotonic_clock = monotonic_clock
         self._nodes = [Node("node-a", [None] * 4), Node("node-b", [None] * 2)]
         self._tasks: dict[str, Task] = {}
         self._queue: deque[str] = deque()
 
-    def submit(self, name: str, gpu_count: int) -> dict[str, object]:
+    @property
+    def max_runtime_seconds(self) -> int:
+        with self._lock:
+            return self._max_runtime_seconds
+
+    def set_default_runtime_seconds(self, seconds: int) -> int:
+        if (
+            isinstance(seconds, bool)
+            or not isinstance(seconds, int)
+            or seconds < 1
+            or seconds > MAX_TASK_RUNTIME_SECONDS
+        ):
+            raise ValueError("default runtime must be between 1 and 86400 seconds")
+        with self._lock:
+            self._max_runtime_seconds = seconds
+            return self._max_runtime_seconds
+
+    def submit(
+        self,
+        name: str,
+        gpu_count: int,
+        runtime_limit_seconds: Optional[int] = None,
+    ) -> dict[str, object]:
         normalized_name = name.strip() if isinstance(name, str) else ""
         if not normalized_name:
             raise InvalidTaskError("任务名称不能为空")
@@ -94,6 +117,13 @@ class Scheduler:
             raise InvalidTaskError("GPU 数量必须是正整数")
         if gpu_count > 4:
             raise InvalidTaskError("GPU 数量不能超过单节点最大容量 4")
+        if runtime_limit_seconds is not None and (
+            isinstance(runtime_limit_seconds, bool)
+            or not isinstance(runtime_limit_seconds, int)
+            or runtime_limit_seconds < 1
+            or runtime_limit_seconds > MAX_TASK_RUNTIME_SECONDS
+        ):
+            raise InvalidTaskError("任务运行时长必须在 1 到 86400 秒之间")
 
         with self._lock:
             task = Task(
@@ -104,7 +134,11 @@ class Scheduler:
                 node_name=None,
                 gpu_ids=[],
                 created_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
-                runtime_limit_seconds=self.max_runtime_seconds,
+                runtime_limit_seconds=(
+                    runtime_limit_seconds
+                    if runtime_limit_seconds is not None
+                    else self._max_runtime_seconds
+                ),
             )
             self._tasks[task.id] = task
             self._queue.append(task.id)

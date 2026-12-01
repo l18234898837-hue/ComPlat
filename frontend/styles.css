@@ -101,6 +101,12 @@ h2 { margin-bottom: 0; font-size: 17px; letter-spacing: -.035em; }
 .submit-panel { position: static; display: flex; min-height: 340px; flex-direction: column; }
 .form-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; background: #eef2ff; color: #526bd0; font-size: 20px; }
 .form-intro { margin: -5px 0 20px; color: #7b8598; font-size: 11px; line-height: 1.65; }
+.default-runtime-setting { margin-bottom: 16px; padding: 12px; border: 1px solid #e8ecf4; border-radius: 10px; background: #fafbfe; }
+.default-runtime-setting > label { display: block; margin-bottom: 7px; color: #3c475c; font-size: 10px; font-weight: 700; }
+.runtime-setting-row { display: flex; gap: 7px; }
+.runtime-setting-row input { min-width: 0; }
+.runtime-setting-row button { flex: 0 0 auto; }
+.default-runtime-setting .field-hint { margin: 7px 0 0; }
 form label { display: block; margin: 15px 0 7px; color: #3c475c; font-size: 10px; font-weight: 700; }
 input, select { width: 100%; height: 40px; padding: 0 11px; border: 1px solid #dfe4ed; border-radius: 8px; outline: none; background: #fff; color: #253149; font-size: 11px; }
 input::placeholder { color: #adb5c2; }

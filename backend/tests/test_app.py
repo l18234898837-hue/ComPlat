@@ -99,3 +99,31 @@ def test_app_lifespan_auto_completes_idle_running_task(monkeypatch) -> None:
             assert expired.status.value == "COMPLETED"
             assert expired.end_reason == "TIME_LIMIT"
         assert lifespan_client.get("/api/cluster").json()["nodes"][0]["used_gpus"] == 0
+
+
+def test_runtime_settings_and_task_override_api(monkeypatch) -> None:
+    monkeypatch.setattr(api, "scheduler", Scheduler(max_runtime_seconds=300))
+
+    settings = client.get("/api/settings/runtime")
+    assert settings.status_code == 200
+    assert settings.json() == {"default_runtime_seconds": 300}
+
+    updated = client.put("/api/settings/runtime", json={"default_runtime_seconds": 90})
+    assert updated.status_code == 200
+    assert updated.json() == {"default_runtime_seconds": 90}
+
+    default_task = client.post("/api/tasks", json={"name": "default", "gpu_count": 1}).json()
+    custom_task = client.post(
+        "/api/tasks",
+        json={"name": "custom", "gpu_count": 1, "runtime_limit_seconds": 17},
+    ).json()
+    assert default_task["runtime_limit_seconds"] == 90
+    assert custom_task["runtime_limit_seconds"] == 17
+
+    invalid_default = client.put("/api/settings/runtime", json={"default_runtime_seconds": 0})
+    invalid_override = client.post(
+        "/api/tasks",
+        json={"name": "invalid", "gpu_count": 1, "runtime_limit_seconds": 86401},
+    )
+    assert invalid_default.status_code == 422
+    assert invalid_override.status_code == 422
