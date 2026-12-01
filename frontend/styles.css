@@ -130,7 +130,7 @@ input:focus, select:focus { border-color: #8294e0; box-shadow: 0 0 0 3px rgba(82
 .demo-description { margin: 0 0 14px; color: #7b8598; font-size: 10px; line-height: 1.6; }
 .demo-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .demo-step { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; min-width: 0; padding: 10px; border: 1px solid #e9edf3; border-radius: 10px; background: #fbfcfe; }
-.step-number { display: grid; width: 23px; height: 23px; place-items: center; border-radius: 7px; background: #eef2ff; color: #526bd0; font-size: 8px; font-weight: 800; }
+.step-number { display: grid; width: max-content; min-width: 23px; height: 23px; padding: 0 4px; place-items: center; border-radius: 7px; background: #eef2ff; color: #526bd0; font-size: 8px; font-weight: 800; white-space: nowrap; }
 .step-copy { grid-column: 2 / 4; min-width: 0; }
 .step-copy strong, .step-copy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step-copy strong { font-size: 9px; }

@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3f5fa" />
     <title>Mini AI Computing Platform</title>
-    <link rel="stylesheet" href="/static/styles.css?v=20261201-independent-demo" />
-    <script src="/static/app.js?v=20261201-independent-demo" defer></script>
+    <link rel="stylesheet" href="/static/styles.css?v=20261201-acceptance-flow" />
+    <script src="/static/app.js?v=20261201-acceptance-flow" defer></script>
   </head>
   <body>
     <main class="page-shell">
@@ -83,25 +83,19 @@
           <div class="section-heading demo-heading">
             <div><p class="eyebrow">ACCEPTANCE WALKTHROUGH</p><h2 id="demo-title">验收场景演示</h2></div>
           </div>
-          <p class="demo-description">点击任一按钮即可通过真实 API 创建一个任务；按钮彼此独立，可重复使用，不会清空已有任务。实际分配和排队结果取决于当前集群资源。</p>
+          <p class="demo-description">场景一自动创建 4-GPU、2-GPU、1-GPU 三个任务；随后可在右侧完成 4-GPU 任务观察排队恢复。幂等与异常处理可单独校验。</p>
           <div class="demo-steps">
             <article class="demo-step" data-demo-card="0">
-              <span class="step-number">01</span><div class="step-copy"><strong>创建 4-GPU 任务</strong><small>单次创建一个申请 4 张 GPU 的任务</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-step="0">创建任务</button>
+              <span class="step-number">01–04</span><div class="step-copy"><strong>调度与排队恢复</strong><small>自动创建三个任务；在右侧完成 4-GPU 任务继续验证</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="prepare-flow" data-demo-card="0" data-label="自动创建 3 个任务">自动创建 3 个任务</button>
             </article>
             <article class="demo-step" data-demo-card="1">
-              <span class="step-number">02</span><div class="step-copy"><strong>创建 2-GPU 任务</strong><small>单次创建一个申请 2 张 GPU 的任务</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-step="1">创建任务</button>
+              <span class="step-number">05</span><div class="step-copy"><strong>重复操作幂等校验</strong><small>自动创建完成/取消测试任务各一个，重复操作并检查资源占用</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="idempotency" data-demo-card="1" data-label="运行幂等校验">运行幂等校验</button>
             </article>
             <article class="demo-step" data-demo-card="2">
-              <span class="step-number">03</span><div class="step-copy"><strong>创建 1-GPU 任务</strong><small>用于观察当前资源充足或排队的状态</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-step="2">创建任务</button>
-            </article>
-            <article class="demo-step" data-demo-card="3">
-              <span class="step-number">04</span><div class="step-copy"><strong>创建调度观察任务</strong><small>创建一个 1-GPU 任务，再从列表完成占用任务观察调度</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-step="3">创建任务</button>
-            </article>
-            <article class="demo-step" data-demo-card="4">
-              <span class="step-number">05</span><div class="step-copy"><strong>创建操作验证任务</strong><small>创建一个 1-GPU 任务，可在列表操作并查看状态详情</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-step="4">创建任务</button>
+              <span class="step-number">06</span><div class="step-copy"><strong>异常输入校验</strong><small>检查非法 GPU 申请和不存在任务的操作响应</small></div><span class="step-state">就绪</span><button class="step-button" type="button" data-demo-action="errors" data-demo-card="2" data-label="运行异常校验">运行异常校验</button>
             </article>
           </div>
-          <p class="demo-footnote">这些按钮只负责创建任务，不代替完成、取消等操作；新任务的状态、节点和 GPU 分配结果以右侧任务列表为准。</p>
+          <p class="demo-footnote">调度流程要求集群空闲，以确保分配结果可复现；幂等校验要求至少 2 张空闲 GPU 且没有排队任务。已有历史任务会保留。创建任务的状态和 GPU 明细显示在右侧列表。</p>
         </section>
 
         <div class="task-column">
