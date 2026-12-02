@@ -11,7 +11,8 @@
 - 取消排队队首也会立即重新调度，避免后续小任务继续无故等待。
 - 页面展示节点 GPU 占用和任务状态，提供任务提交、完成、取消操作，并每 5 秒刷新数据。
 - 运行中的任务默认最多运行 5 分钟，到期由后端自动完成并释放资源；排队期间不计时，用户也可提前手动完成或取消。
-- 页面提供五步验收演示，可逐步运行或一键执行，通过真实 API 核验分配、排队恢复、重复操作和异常响应。
+- 页面提供 8 个可独立运行的验收演示场景，覆盖基本调度、重复操作、异常输入、取消队首调度、FIFO 队首阻塞、运行超时、并发提交和状态边界；结果在场景展开区展示，新建任务保留在列表中。
+- 集群资源区提供“重置资源”操作；确认后取消所有运行中和排队中的任务以释放 GPU，已完成/已取消的历史记录保留。
 
 ## 架构与目录
 
@@ -21,6 +22,7 @@
 │   ├── app/
 │   │   ├── main.py          # FastAPI 应用、静态页面入口
 │   │   ├── api.py           # HTTP 路由
+│   │   ├── config.py        # 环境变量与运行时长配置
 │   │   ├── schemas.py       # 请求、响应及状态模型
 │   │   └── scheduler.py     # 独立的内存任务与 GPU 调度器
 │   ├── tests/
@@ -48,12 +50,24 @@
 
 ## 本地运行
 
-需要 Python 3.9 或更高版本。以下为 Windows PowerShell 示例：
+需要 Python 3.9 或更高版本。选择对应系统的命令，在仓库根目录执行。
+
+Windows PowerShell：
 
 ```powershell
 cd backend
-py -3.9 -m venv .venv
+py -3 -m venv .venv
 .venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+macOS / Linux：
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
@@ -85,13 +99,13 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 }
 ```
 
-页面中的「验收场景演示」会创建演示任务并保留在列表中。若任务列表已有内容，页面会在清空全部内存任务（包括运行中和历史任务）前请求确认；取消确认不会改变现有状态。演示专用接口为 `POST /api/demo/reset`。
+页面中的「验收场景演示」包含 8 个独立场景。涉及资源分配的演示会检查当前集群资源，不满足前置条件时提示用户，不会自动清空或取消已有任务。演示创建的任务会保留在右侧任务列表。集群资源区的「重置资源」按钮会在二次确认后取消所有运行中和排队中的任务并释放资源，但保留历史任务。`POST /api/demo/reset` 是开发用的全量内存重置接口，会删除所有任务记录；普通演示操作不会调用它。
 
 ## 测试
 
-在 `backend/` 目录下运行：
+在新的终端中进入 `backend/` 并激活已创建的虚拟环境，再运行测试（运行服务的终端保持不动，或先停止服务）：
 
-```powershell
+```shell
 python -m pytest -q
 ```
 
